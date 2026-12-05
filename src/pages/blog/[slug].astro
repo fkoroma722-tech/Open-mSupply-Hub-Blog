@@ -1,0 +1,27 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+export function getStaticPaths() {
+  const modules = import.meta.glob("../../content/blog/*.md", { eager: true });
+  return Object.entries(modules).map(([path, module]: [string, any]) => ({
+    params: { slug: module.frontmatter.slug },
+    props: { post: module },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = post;
+const story = post.frontmatter;
+---
+
+<BaseLayout title={story.title} description={story.description}>
+  <article class="article shell">
+    <span class="eyebrow">{story.category}</span>
+    <h1>{story.title}</h1>
+    <p class="article-deck">{story.description}</p>
+    <div class="story-meta">{story.date} · {story.readTime}</div>
+    <div class="article-content">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

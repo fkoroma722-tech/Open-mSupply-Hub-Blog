@@ -1,16 +1,74 @@
 ---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+const modules = import.meta.glob("../content/blog/*.md", { eager: true });
+const stories = Object.values(modules)
+  .map((module: any) => module.frontmatter)
+  .sort((a, b) => new Date(b.date).valueOf() - new Date(a.date).valueOf());
+
+const labels = ["01", "02", "03"];
+const base = import.meta.env.BASE_URL;
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout
+  title="Insights"
+  description="Stories, field insights, and practical lessons from supply chain and logistics work."
+>
+  <main>
+    <section class="hero" id="about">
+      <div class="shell hero-grid">
+        <div>
+          <span class="eyebrow">Open mSupply Journal</span>
+          <h1>Better systems. Stronger supply chains.</h1>
+          <p class="hero-copy">
+            Ideas and field stories from the people building more reliable, accessible
+            health supply chains.
+          </p>
+        </div>
+        <div class="hero-stat">
+          <strong>One hub.</strong>
+          Shared lessons for supply chain teams, partners, and communities.
+        </div>
+      </div>
+    </section>
+
+    <section class="featured" id="stories">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Latest stories</span>
+            <h2>From the field</h2>
+          </div>
+          <a href="#newsletter">Subscribe →</a>
+        </div>
+
+        <div class="story-grid">
+          {stories.map((story, index) => (
+            <a class="story-card" href={`${base}blog/${story.slug}/`}>
+              <div class="story-art" aria-hidden="true">{labels[index] ?? "Story"}</div>
+              <div class="story-body">
+                <span class="story-meta">{story.category} · {story.readTime}</span>
+                <h3>{story.title}</h3>
+                <p>{story.description}</p>
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="newsletter shell" id="newsletter">
+      <div class="newsletter-inner">
+        <div>
+          <span class="eyebrow">The brief</span>
+          <h2>Follow the work.</h2>
+          <p>Monthly updates on supply chain innovation and field lessons.</p>
+        </div>
+        <form class="subscribe" action="mailto:hello@example.com" method="get">
+          <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required />
+          <button type="submit">Subscribe</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
