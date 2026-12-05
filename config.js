@@ -3,6 +3,6 @@
 // The anon (public) key is meant to be public; the access rules in supabase/setup.sql protect the data.
 // Never put the service_role key here.
 window.HUB_CONFIG = {
-  supabaseUrl: "https://YOUR-PROJECT-ID.supabase.co",
-  supabaseAnonKey: "YOUR-ANON-KEY"
+  supabaseUrl: "https://dutlgpfweyjzojykrhrz.supabase.co",
+  supabaseAnonKey: "sb_publishable_sSqlSju3yrj8J8l89dWBIA_FAfKfZ26"
 };
