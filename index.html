@@ -31,7 +31,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
 img { max-width: 100%; }
-.wrap { max-width: 700px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
 .mast { border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
 .mast .wrap { padding-block: 48px 32px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
@@ -101,6 +101,21 @@ label.lbl { display: block; font-size: 12px; font-weight: 500; color: var(--mute
 .foot { border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .foot .wrap { padding-block: 24px 40px; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
 .foot .who { color: var(--ink); }
+
+/* Wide screens: filters in a sticky left column, posts fill the rest */
+@media (min-width: 960px) {
+  main.wrap { display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 64px; row-gap: 0; align-items: start; }
+  main.wrap > * { grid-column: 2; min-width: 0; }
+  main.wrap > .tools { grid-column: 1; grid-row: 1 / span 10; position: sticky; top: 24px; padding-block: 36px 24px; }
+  .tools .chips { flex-direction: column; gap: 2px; border-bottom: 0; overflow: visible; }
+  .tools .chips button { border-bottom: 0; border-left: 2px solid transparent; padding: 6px 0 6px 12px; margin: 0; text-align: left; }
+  .tools .chips button[aria-pressed="true"] { border-left-color: var(--ink); }
+  .tools .row > * { flex-basis: 100%; }
+  .panel { max-width: 760px; }
+  .post { padding-block: 40px; }
+  .post:first-child { padding-top: 32px; }
+  .post h2 { font-size: 32px; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .panel { animation: drop .18s ease-out; }
