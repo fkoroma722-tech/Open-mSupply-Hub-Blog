@@ -1,0 +1,320 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout title="Publish a story" description="Create and manage Open mSupply Hub stories.">
+  <main class="shell admin-shell admin-shell-wide">
+    <section class="admin-panel">
+      <div class="admin-heading">
+        <div>
+          <a class="eyebrow" href={base}>Open mSupply Journal</a>
+          <h1 class="admin-title">Story desk</h1>
+        </div>
+        <button class="text-button" id="sign-out" type="button">Sign out</button>
+      </div>
+      <p class="form-status" id="admin-status" role="status" aria-live="polite">Checking staff access…</p>
+
+      <div id="editor-workspace" hidden>
+        <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Drafts are visible to staff only; published stories and photos are public.</p>
+        <form class="admin-form post-form" id="post-form">
+          <input type="hidden" name="post-id" />
+          <label>Title
+            <input type="text" name="title" maxlength="140" required />
+          </label>
+          <div class="form-row">
+            <label>Category
+              <select name="category" required>
+                <option value="news">News</option>
+                <option value="review">Review</option>
+                <option value="rollout">Rollout</option>
+                <option value="training">Training</option>
+                <option value="mentoring">Mentoring</option>
+                <option value="baseline">Baseline</option>
+                <option value="support">Support</option>
+              </select>
+            </label>
+            <label>District
+              <input type="text" name="district" maxlength="100" value="National" required />
+            </label>
+          </div>
+          <label>Story
+            <textarea name="body" rows="12" maxlength="20000" required></textarea>
+          </label>
+          <label>Photo (JPEG, PNG or WebP; up to 10 MB)
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="published" checked />
+            Publish now (uncheck to save as a staff-only draft)
+          </label>
+          <div class="form-actions">
+            <button class="button" type="submit" id="save-post">Publish story</button>
+            <button class="secondary-button" type="button" id="cancel-edit" hidden>Cancel edit</button>
+          </div>
+        </form>
+
+        <section class="managed-posts">
+          <h2>Editorial stories</h2>
+          <div id="post-list" class="managed-post-list"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import { adminUrl, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import type { User } from "@supabase/supabase-js";
+
+    type Post = {
+      id: string;
+      title: string;
+      body: string;
+      category: string;
+      district: string;
+      photo_path: string | null;
+      published: boolean;
+      author_id: string | null;
+      author_name: string | null;
+      created_at: string;
+    };
+
+    const status = document.querySelector<HTMLElement>("#admin-status");
+    const workspace = document.querySelector<HTMLElement>("#editor-workspace");
+    const list = document.querySelector<HTMLElement>("#post-list");
+    const form = document.querySelector<HTMLFormElement>("#post-form");
+    const saveButton = document.querySelector<HTMLButtonElement>("#save-post");
+    const cancelButton = document.querySelector<HTMLButtonElement>("#cancel-edit");
+    const client = getSupabaseClient();
+    let activeUser: User | null = null;
+    let activePost: Post | null = null;
+    let canManageAll = false;
+
+    function showStatus(message: string, isError = false) {
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("is-error", isError);
+    }
+
+    function field(name: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
+      const element = form?.elements.namedItem(name);
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)) {
+        throw new Error(`Missing form field: ${name}`);
+      }
+      return element;
+    }
+
+    function resetForm() {
+      form?.reset();
+      field("post-id").value = "";
+      field("district").value = "National";
+      activePost = null;
+      if (saveButton) saveButton.textContent = "Publish story";
+      if (cancelButton) cancelButton.hidden = true;
+    }
+
+    async function loadPosts() {
+      if (!client || !list) return;
+      const { data, error } = await client
+        .from("posts")
+        .select("id,title,body,category,district,photo_path,published,author_id,author_name,created_at")
+        .order("created_at", { ascending: false });
+      if (error) {
+        showStatus(`Stories could not be loaded: ${error.message}`, true);
+        return;
+      }
+
+      list.replaceChildren();
+      if (!data?.length) {
+        const empty = document.createElement("p");
+        empty.className = "muted";
+        empty.textContent = "No stories yet. Write your first one above.";
+        list.append(empty);
+        return;
+      }
+
+      for (const post of data as Post[]) {
+        const item = document.createElement("article");
+        item.className = "managed-post";
+        const summary = document.createElement("div");
+        const title = document.createElement("h3");
+        title.textContent = post.title;
+        const meta = document.createElement("p");
+        meta.className = "story-meta";
+        meta.textContent = `${post.published ? "Published" : "Draft"} · ${post.category} · ${post.district}`;
+        summary.append(title, meta);
+
+        const actions = document.createElement("div");
+        actions.className = "managed-post-actions";
+        const edit = document.createElement("button");
+        edit.className = "secondary-button";
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+          activePost = post;
+          field("post-id").value = post.id;
+          field("title").value = post.title;
+          field("category").value = post.category;
+          field("district").value = post.district;
+          field("body").value = post.body;
+          (field("published") as HTMLInputElement).checked = post.published;
+          if (saveButton) saveButton.textContent = "Save changes";
+          if (cancelButton) cancelButton.hidden = false;
+          form?.scrollIntoView({ behavior: "smooth" });
+        });
+        const remove = document.createElement("button");
+        remove.className = "text-button danger-button";
+        remove.type = "button";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!client || !window.confirm(`Delete “${post.title}”? This cannot be undone.`)) return;
+          const { error: deleteError } = await client.from("posts").delete().eq("id", post.id);
+          if (deleteError) {
+            showStatus(`Story could not be deleted: ${deleteError.message}`, true);
+            return;
+          }
+          let photoRemovalError: string | null = null;
+          if (post.photo_path) {
+            const { error: photoError } = await client.storage.from(photoBucket).remove([post.photo_path]);
+            if (photoError) photoRemovalError = photoError.message;
+          }
+          showStatus(photoRemovalError
+            ? `Story deleted, but its photo could not be removed: ${photoRemovalError}`
+            : "Story deleted.", Boolean(photoRemovalError));
+          await loadPosts();
+        });
+        if (activeUser && (post.author_id === activeUser.id || canManageAll)) {
+          actions.append(edit, remove);
+          item.append(summary, actions);
+        } else {
+          item.append(summary);
+        }
+        list.append(item);
+      }
+    }
+
+    async function initialize() {
+      if (!isSupabaseConfigured || !client) {
+        showStatus("Staff publishing is not configured yet. Follow the Supabase setup steps in the README.", true);
+        return;
+      }
+
+      const { data: { session }, error: sessionError } = await client.auth.getSession();
+      if (sessionError) {
+        showStatus(`Sign-in could not be checked: ${sessionError.message}`, true);
+        return;
+      }
+      if (!session) {
+        window.location.replace(adminUrl("login/"));
+        return;
+      }
+
+      activeUser = session.user;
+      const { data: editor, error } = await client
+        .from("editors")
+        .select("display_name,is_admin")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      if (error) {
+        showStatus(`Staff access could not be verified: ${error.message}`, true);
+        return;
+      }
+      if (!editor) {
+        await client.auth.signOut();
+        showStatus("This account is not on the invited editorial staff list. Ask an administrator to add you.", true);
+        return;
+      }
+
+      canManageAll = editor.is_admin;
+      const editorName = document.querySelector<HTMLElement>("#editor-name");
+      if (editorName) editorName.textContent = editor.display_name;
+      if (workspace) workspace.hidden = false;
+      showStatus("You have editorial access.");
+      await loadPosts();
+    }
+
+    form?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!client || !activeUser) return;
+
+      const title = field("title").value.trim();
+      const category = field("category").value;
+      const district = field("district").value.trim();
+      const body = field("body").value.trim();
+      const published = (field("published") as HTMLInputElement).checked;
+      const file = (field("photo") as HTMLInputElement).files?.[0];
+      let photoPath = activePost?.photo_path ?? null;
+      let newlyUploadedPath: string | null = null;
+
+      if (file) {
+        const extensions: Record<string, string> = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp",
+        };
+        const extension = extensions[file.type];
+        if (!extension || file.size > 10 * 1024 * 1024) {
+          showStatus("Choose a JPEG, PNG or WebP image smaller than 10 MB.", true);
+          return;
+        }
+        newlyUploadedPath = `${activeUser.id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await client.storage.from(photoBucket).upload(newlyUploadedPath, file, {
+          contentType: file.type,
+          upsert: false,
+        });
+        if (uploadError) {
+          showStatus(`Photo upload failed: ${uploadError.message}`, true);
+          return;
+        }
+        photoPath = newlyUploadedPath;
+      }
+
+      const values = {
+        title,
+        category,
+        district,
+        body,
+        photo_path: photoPath,
+        published,
+      };
+      const result = activePost
+        ? await client.from("posts").update(values).eq("id", activePost.id).select("id").single()
+        : await client.from("posts").insert(values).select("id").single();
+
+      if (result.error) {
+        let cleanupMessage = "";
+        if (newlyUploadedPath) {
+          const { error: cleanupError } = await client.storage.from(photoBucket).remove([newlyUploadedPath]);
+          if (cleanupError) cleanupMessage = ` The uploaded photo could not be cleaned up: ${cleanupError.message}`;
+        }
+        showStatus(`Story could not be saved: ${result.error.message}${cleanupMessage}`, true);
+        return;
+      }
+
+      if (newlyUploadedPath && activePost?.photo_path) {
+        const { error: oldPhotoError } = await client.storage.from(photoBucket).remove([activePost.photo_path]);
+        showStatus(oldPhotoError
+          ? `Story saved, but the replaced photo could not be removed: ${oldPhotoError.message}`
+          : published ? "Story updated and published." : "Draft updated.", Boolean(oldPhotoError));
+      } else {
+        showStatus(published ? "Story published." : "Draft saved. It is not visible to public readers.");
+      }
+      resetForm();
+      await loadPosts();
+    });
+
+    cancelButton?.addEventListener("click", resetForm);
+    document.querySelector<HTMLButtonElement>("#sign-out")?.addEventListener("click", async () => {
+      if (!client) return;
+      const { error } = await client.auth.signOut();
+      if (error) {
+        showStatus(`Sign-out failed: ${error.message}`, true);
+        return;
+      }
+      window.location.replace(adminUrl("login/"));
+    });
+
+    void initialize();
+  </script>
+</BaseLayout>
+

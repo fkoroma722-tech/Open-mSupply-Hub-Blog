@@ -1,0 +1,117 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+const base = import.meta.env.BASE_URL;
+---
+
+<BaseLayout title="Staff login" description="Sign in to publish Open mSupply Hub stories.">
+  <main class="shell admin-shell">
+    <section class="admin-panel">
+      <a class="eyebrow" href={base}>Open mSupply Journal</a>
+      <h1 class="admin-title">Staff sign in</h1>
+      <p class="admin-intro">This area is for invited editorial staff. There is no public account registration.</p>
+      <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
+
+      <form class="admin-form" id="login-form">
+        <label>Email address
+          <input type="email" name="email" autocomplete="username" required />
+        </label>
+        <label>Password
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button class="button" type="submit">Sign in</button>
+      </form>
+
+      <button class="text-button" id="show-reset" type="button">Forgot your password?</button>
+      <form class="admin-form" id="reset-form" hidden>
+        <label>Email address
+          <input type="email" name="email" autocomplete="email" required />
+        </label>
+        <button class="button" type="submit">Send password reset link</button>
+      </form>
+
+      <form class="admin-form" id="recovery-form" hidden>
+        <label>New password
+          <input type="password" name="password" autocomplete="new-password" minlength="8" required />
+        </label>
+        <button class="button" type="submit">Save new password</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    import { adminUrl, getSupabaseClient, isSupabaseConfigured } from "../../lib/supabase";
+
+    const status = document.querySelector<HTMLElement>("#login-status");
+    const loginForm = document.querySelector<HTMLFormElement>("#login-form");
+    const resetForm = document.querySelector<HTMLFormElement>("#reset-form");
+    const recoveryForm = document.querySelector<HTMLFormElement>("#recovery-form");
+    const showReset = document.querySelector<HTMLButtonElement>("#show-reset");
+    const client = getSupabaseClient();
+
+    function showStatus(message: string, isError = false) {
+      if (!status) return;
+      status.textContent = message;
+      status.classList.toggle("is-error", isError);
+    }
+
+    if (!isSupabaseConfigured || !client) {
+      showStatus("Staff publishing is not configured yet. Follow the Supabase setup steps in the README.", true);
+    } else {
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          if (loginForm) loginForm.hidden = true;
+          if (resetForm) resetForm.hidden = true;
+          if (recoveryForm) recoveryForm.hidden = false;
+          showStatus("Choose a new password for your staff account.");
+        } else if (session && event === "SIGNED_IN") {
+          window.location.replace(adminUrl());
+        }
+      });
+
+      loginForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const values = new FormData(loginForm);
+        const email = String(values.get("email") ?? "").trim();
+        const password = String(values.get("password") ?? "");
+        const { error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          showStatus("Sign-in failed. Check your email and password, or ask an administrator to confirm your invitation.", true);
+          return;
+        }
+        window.location.replace(adminUrl());
+      });
+
+      showReset?.addEventListener("click", () => {
+        if (resetForm) resetForm.hidden = !resetForm.hidden;
+        if (loginForm) {
+          const loginEmail = loginForm.elements.namedItem("email") as HTMLInputElement;
+          const resetEmail = resetForm?.elements.namedItem("email") as HTMLInputElement | null;
+          if (resetEmail) resetEmail.value = loginEmail.value;
+        }
+      });
+
+      resetForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const email = String(new FormData(resetForm).get("email") ?? "").trim();
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: adminUrl("login/"),
+        });
+        showStatus(error
+          ? "We couldn't send a reset email. Check the address and Supabase email configuration."
+          : "If that address belongs to an invited staff member, a password reset link has been sent.", Boolean(error));
+      });
+
+      recoveryForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const password = String(new FormData(recoveryForm).get("password") ?? "");
+        const { error } = await client.auth.updateUser({ password });
+        if (error) {
+          showStatus("The password could not be updated. Use at least 8 characters and try again.", true);
+          return;
+        }
+        window.location.replace(adminUrl());
+      });
+    }
+  </script>
+</BaseLayout>
+

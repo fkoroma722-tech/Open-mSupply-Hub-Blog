@@ -1,13 +1,75 @@
 # Open mSupply Hub Blog
 
 Public blog for the Open mSupply Hub, Directorate of Pharmaceutical Services,
-Ministry of Health, Sierra Leone.
+Ministry of Health, Sierra Leone. The site is built with Astro and deployed to
+GitHub Pages. Existing Markdown stories stay in the repository; invited staff
+can also publish posts and photos through Supabase.
 
-The site is built with Astro and deployed to GitHub Pages. The existing
-Supabase-backed static site files are preserved in this repository while the
-new blog is prepared and published.
+## Set up staff publishing
 
-## Local development
+The blog does not create accounts. Only users you invite and add to the
+editorial list can sign in or change content. Published stories are public;
+drafts are staff-only.
+
+1. Create a Supabase project at [supabase.com](https://supabase.com/). No
+   project credentials are included in this repository.
+2. In the Supabase Dashboard, open **Authentication → URL Configuration**.
+   Set the Site URL to
+   `https://fkoroma722-tech.github.io/Open-mSupply-Hub-Blog/` and add these
+   allowed redirect URLs:
+   - `https://fkoroma722-tech.github.io/Open-mSupply-Hub-Blog/admin/login/`
+   - `https://fkoroma722-tech.github.io/Open-mSupply-Hub-Blog/admin/`
+   - `http://localhost:4321/Open-mSupply-Hub-Blog/admin/login/`
+   - `http://localhost:4321/Open-mSupply-Hub-Blog/admin/`
+3. Under **Authentication → Providers / Sign In**, disable public sign-ups.
+   Staff accounts must be invited from **Authentication → Users → Invite
+   user**. The website intentionally has no sign-up form.
+4. Open **SQL Editor**, run the complete `setup.sql` file, then invite your
+   first administrator under **Authentication → Users**. In the comments at
+   the bottom of `setup.sql`, replace the sample email/name in the first
+   administrator statement and run that statement separately. The invited
+   user must exist in Supabase Auth before the SQL can add them to `editors`.
+5. To invite another staff member, invite them in **Authentication → Users**,
+   then run the second sample statement at the bottom of `setup.sql` with
+   their email and display name. Do not grant admin unless they should manage
+   every editor's posts.
+
+`setup.sql` enables database row-level security. Anyone can read published
+posts; only listed editors can create posts and only authors or administrators
+can edit/delete them. The `post-photos` bucket is private: invited editors can
+upload JPEG, PNG, or WebP images up to 10 MB, while public photo access is
+limited to images attached to published posts. The site displays those photos
+using short-lived signed URLs. Never add a Supabase `service_role` key to the
+site, this repository, or GitHub.
+
+## Configure the site
+
+The Supabase URL and anon/publishable key are public browser configuration,
+not secrets. They are restricted by the database and storage policies above;
+do not use a `service_role` or secret key.
+
+- **Local:** copy `.env.example` to `.env.local` and fill in the project URL
+  and anon/publishable key from **Project Settings → API**. `.env.local` is
+  ignored by Git.
+- **GitHub Pages:** in the repository, open **Settings → Secrets and
+  variables → Actions → Variables** and create `PUBLIC_SUPABASE_URL` and
+  `PUBLIC_SUPABASE_ANON_KEY` with the same public values. The Pages workflow
+  injects them at build time. They are compiled into the public site, so they
+  are not credentials; never put the `service_role` key in Variables or
+  Secrets.
+
+Once deployed, select **Staff login** in the site navigation or footer. Sign
+in with the invited account. Use **Forgot your password?** if you need to set
+or reset its password; Supabase email delivery and the redirect URLs above
+must be configured for invitation and password-reset links to work.
+
+In the Story desk, write a post, choose a category and district, optionally
+select a photo, then publish it or save it as a draft. Published stories and
+their photos appear on the public homepage; drafts are only visible to signed
+in editors. Markdown stories already in `src/content/blog/` remain available
+as before.
+
+## Local development and publishing
 
 ```sh
 npm install
@@ -16,9 +78,11 @@ npm run build
 npm run preview
 ```
 
-## Publishing
+The site can still be built without Supabase values; the existing Markdown
+stories remain available, but staff publishing and database-backed stories
+will be inactive until configured.
 
 The site deploys from `main` through `.github/workflows/deploy.yml`.
 
 GitHub Pages URL:
-`https://fkoroma722-tech.github.io/open-msupply-hub-blog/`
+`https://fkoroma722-tech.github.io/Open-mSupply-Hub-Blog/`
