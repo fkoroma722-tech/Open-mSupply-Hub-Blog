@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hub Updates | Open mSupply Hub</title>
+<meta name="description" content="Updates from the Open mSupply Hub, Directorate of Pharmaceutical Services, Ministry of Health, Sierra Leone: data reviews, rollout, training, mentoring and support.">
+<meta property="og:title" content="Hub Updates | Open mSupply Hub">
+<meta property="og:description" content="Updates from the Open mSupply Hub, Directorate of Pharmaceutical Services, Ministry of Health, Sierra Leone.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2313703d'/%3E%3Cpath d='M9 16h14M16 9v14' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* White page, one quiet reading column. Hairline rules instead of boxes; serif headlines, green only for small signals. */
+:root {
+  --bg: #ffffff;
+  --ink: #1b1f1d;
+  --body: #2b302d;
+  --muted: #6c736f;
+  --line: #e8ebe9;
+  --soft: #f6f7f6;
+  --accent: #13703d;
+  --danger: #b3261e;
+  --f-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; }
+.wrap { max-width: 700px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+.mast { border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.mast .wrap { padding-block: 48px 32px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+.mast h1 { font-family: var(--f-display); font-weight: 500; font-size: clamp(34px, 7vw, 48px); line-height: 1.02; letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+.mast h1 a { color: inherit; text-decoration: none; }
+.mast p.sub { margin: 12px 0 0; color: var(--muted); max-width: 44ch; }
+
+button { font: inherit; cursor: pointer; }
+.btn { border: 1px solid var(--ink); border-radius: 999px; padding: 9px 18px; font-size: 14px; font-weight: 500; background: var(--ink); color: var(--bg); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn:hover { opacity: .88; }
+.btn:disabled { opacity: .5; cursor: progress; }
+.link { background: none; border: 0; padding: 0; color: var(--ink); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9cfcb; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tools { padding-block: 24px 0; display: grid; gap: 16px; }
+.chips { display: flex; gap: 22px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { flex: none; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); padding: 6px 0 10px; font-size: 14px; font-weight: 500; white-space: nowrap; margin-bottom: -1px; }
+.chips button:hover { color: var(--ink); }
+.chips button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.chips .n { font-size: 12px; color: var(--muted); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.row > * { flex: 1 1 180px; min-width: 0; }
+input, select, textarea { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%; }
+input:focus, select:focus, textarea:focus { border-color: var(--muted); outline: none; }
+textarea { min-height: 200px; resize: vertical; line-height: 1.6; }
+label.lbl { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+
+.status { margin: 20px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--soft); font-size: 14px; }
+
+.panel { margin-top: 28px; border: 1px solid var(--line); border-radius: 12px; padding: 24px; display: grid; gap: 16px; }
+.panel h2 { font-family: var(--f-display); font-weight: 500; font-size: 24px; margin: 0; }
+.panel .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hint { font-size: 13px; color: var(--muted); }
+.err { color: var(--danger); font-size: 14px; font-weight: 500; margin: 0; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 8px; }
+.check input { width: auto; }
+
+.feed { padding-block: 0 48px; display: grid; }
+.count { font-size: 13px; color: var(--muted); margin: 0; }
+.post { padding-block: 36px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; min-width: 0; scroll-margin-top: 16px; }
+.post.target h2 { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.meta > * + *::before { content: "\00B7"; margin-right: 10px; }
+.meta time { font-variant-numeric: tabular-nums; }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.post h2 { font-family: var(--f-display); font-weight: 500; font-size: 28px; line-height: 1.18; letter-spacing: -.005em; margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.post img.photo { border-radius: 6px; width: 100%; max-height: 440px; object-fit: cover; background: var(--soft); margin-block: 4px; }
+.body { max-width: 65ch; overflow-wrap: anywhere; color: var(--body); }
+.body p { margin: 0 0 14px; white-space: pre-line; }
+.body p:last-child { margin-bottom: 0; }
+.body.clamp { max-height: 11.5em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.more { justify-self: start; }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.by .who { color: var(--ink); font-weight: 500; }
+.by .acts { margin-left: auto; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.by .acts button { background: none; border: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.by .acts button:hover { color: var(--ink); }
+.by .acts button.del { color: var(--danger); }
+
+.empty { padding: 56px 0; }
+.empty h2 { font-family: var(--f-display); font-weight: 500; font-size: 26px; margin: 0 0 8px; }
+.empty p { margin: 0; color: var(--muted); max-width: 50ch; }
+
+.foot { border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.foot .wrap { padding-block: 24px 40px; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+.foot .who { color: var(--ink); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: drop .18s ease-out; }
+  @keyframes drop { from { transform: translateY(-6px); opacity: .4; } to { transform: none; opacity: 1; } }
+}
+</style>
+</head>
+<body>
+
+<header class="mast">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Open mSupply Hub &middot; DPS, MoHS Sierra Leone</p>
+      <h1><a href="./">Hub Updates</a></h1>
+      <p class="sub">News from the hub: weekly data reviews, rollout progress, training, mentoring visits and support to facilities.</p>
+    </div>
+    <button class="btn" id="newBtn" type="button" hidden>Post an update</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="status" id="status" hidden></p>
+
+  <form class="panel" id="signin" hidden novalidate>
+    <h2>Staff sign in</h2>
+    <p class="hint" style="margin:0">For Hub staff who post updates. Readers don't need an account.</p>
+    <div>
+      <label class="lbl" for="sEmail">Email</label>
+      <input id="sEmail" type="email" autocomplete="username" required>
+    </div>
+    <div>
+      <label class="lbl" for="sPass">Password</label>
+      <input id="sPass" type="password" autocomplete="current-password" required>
+    </div>
+    <p class="err" id="signinErr" hidden></p>
+    <div class="actions">
+      <button class="btn" type="submit" id="signinBtn">Sign in</button>
+      <button class="btn ghost" type="button" id="signinCancel">Cancel</button>
+    </div>
+  </form>
+
+  <form class="panel" id="composer" hidden novalidate>
+    <h2 id="composerTitle">New update</h2>
+    <div>
+      <label class="lbl" for="fTitle">Headline</label>
+      <input id="fTitle" maxlength="140" placeholder="e.g. Bonthe PHU cascade training completed" required>
+    </div>
+    <div class="row">
+      <div>
+        <label class="lbl" for="fCat">Type</label>
+        <select id="fCat"></select>
+      </div>
+      <div>
+        <label class="lbl" for="fDistrict">District</label>
+        <select id="fDistrict"></select>
+      </div>
+    </div>
+    <div>
+      <label class="lbl" for="fBody">Update</label>
+      <textarea id="fBody" maxlength="20000" placeholder="What happened, which facilities, what the numbers show, and what comes next. Leave a blank line between paragraphs." required></textarea>
+    </div>
+    <div>
+      <label class="lbl" for="fPhoto">Photo (optional, JPEG, PNG or WebP, up to 10 MB)</label>
+      <input id="fPhoto" type="file" accept="image/jpeg,image/png,image/webp">
+      <label class="check" id="removePhotoWrap" hidden><input type="checkbox" id="fRemovePhoto"> Remove the current photo</label>
+    </div>
+    <p class="err" id="formErr" hidden></p>
+    <div class="actions">
+      <button class="btn" type="submit" id="saveBtn">Publish update</button>
+      <button class="btn ghost" type="button" id="cancelBtn">Cancel</button>
+      <span class="hint" id="draftHint"></span>
+    </div>
+  </form>
+
+  <section class="tools" aria-label="Filter updates">
+    <div class="chips" id="chips" role="toolbar" aria-label="Update type"></div>
+    <div class="row">
+      <div>
+        <label class="lbl" for="qSearch">Search</label>
+        <input id="qSearch" type="search" placeholder="Facility, district, keyword">
+      </div>
+      <div>
+        <label class="lbl" for="qDistrict">District</label>
+        <select id="qDistrict"></select>
+      </div>
+    </div>
+    <p class="count" id="count"></p>
+  </section>
+
+  <section class="feed" id="feed" aria-live="polite">
+    <div class="empty">
+      <h2>Loading updates</h2>
+      <p>Posts from the hub team appear here, newest first.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open mSupply Hub, Directorate of Pharmaceutical Services, Ministry of Health, Sierra Leone</span>
+    <span id="authLine"><button class="link" type="button" id="signinOpen">Staff sign in</button></span>
+  </div>
+</footer>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const CATS = [
+    ["review", "Weekly data review"],
+    ["rollout", "Rollout"],
+    ["training", "Training"],
+    ["mentoring", "Mentoring and coaching"],
+    ["baseline", "Baseline assessment"],
+    ["support", "Technical support"],
+    ["news", "Announcement"]
+  ];
+  const CAT_LABEL = Object.fromEntries(CATS);
+  const DISTRICTS = ["Bo", "Bombali", "Bonthe", "Falaba", "Kailahun", "Kambia", "Karene", "Kenema", "Koinadugu", "Kono", "Moyamba", "Port Loko", "Pujehun", "Tonkolili", "Western Area Rural", "Western Area Urban"];
+  const NATIONAL = "National";
+  const BUCKET = "post-photos";
+  const DRAFT_KEY = "hub-blog-draft";
+  const COLS = "id,title,body,category,district,photo_path,author_id,author_name,created_at,updated_at";
+
+  const $ = (id) => document.getElementById(id);
+  const S = { sb: null, session: null, editor: null, posts: [], cat: "all", district: "", q: "", editing: null, expanded: new Set(), confirmDel: null, scrolled: false };
+
+  // ---------- static controls ----------
+  const opt = (sel, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; sel.appendChild(o); };
+  CATS.forEach(([v, t]) => opt($("fCat"), v, t));
+  opt($("fDistrict"), NATIONAL, "National / all districts");
+  DISTRICTS.forEach((d) => opt($("fDistrict"), d, d));
+  opt($("qDistrict"), "", "All districts");
+  opt($("qDistrict"), NATIONAL, "National");
+  DISTRICTS.forEach((d) => opt($("qDistrict"), d, d));
+
+  const setStatus = (msg) => { const s = $("status"); s.textContent = msg || ""; s.hidden = !msg; };
+  const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
+  const uid = () => (S.session && S.session.user && S.session.user.id) || null;
+  const canManage = (p) => !!S.editor && (p.author_id === uid() || S.editor.is_admin);
+  const photoUrl = (path) => S.sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+
+  // ---------- filters ----------
+  function renderChips() {
+    const box = $("chips"); box.textContent = "";
+    const counts = {}; S.posts.forEach((p) => { counts[p.category] = (counts[p.category] || 0) + 1; });
+    [["all", "All updates"], ...CATS].forEach(([v, t]) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.setAttribute("aria-pressed", String(S.cat === v));
+      b.append(t);
+      const n = document.createElement("span"); n.className = "n";
+      n.textContent = v === "all" ? S.posts.length : (counts[v] || 0);
+      b.appendChild(n);
+      b.onclick = () => { S.cat = v; render(); };
+      box.appendChild(b);
+    });
+  }
+  $("qSearch").addEventListener("input", (e) => { S.q = e.target.value.trim().toLowerCase(); render(); });
+  $("qDistrict").addEventListener("change", (e) => { S.district = e.target.value; render(); });
+
+  function visiblePosts() {
+    return S.posts.filter((p) => {
+      if (S.cat !== "all" && p.category !== S.cat) return false;
+      if (S.district && p.district !== S.district) return false;
+      if (S.q) { const hay = (p.title + " " + p.body + " " + p.district + " " + (CAT_LABEL[p.category] || "")).toLowerCase(); if (!hay.includes(S.q)) return false; }
+      return true;
+    });
+  }
+
+  // ---------- feed ----------
+  function render() {
+    renderChips();
+    const list = visiblePosts();
+    const feed = $("feed"); feed.textContent = "";
+    const filtered = S.cat !== "all" || S.district || S.q;
+    $("count").textContent = S.posts.length ? (filtered ? `${list.length} of ${S.posts.length} updates` : `${S.posts.length} update${S.posts.length === 1 ? "" : "s"}`) : "";
+
+    if (!list.length) {
+      const e = document.createElement("div"); e.className = "empty";
+      const h = document.createElement("h2"); const p = document.createElement("p");
+      if (S.posts.length) { h.textContent = "No updates match"; p.textContent = "Try another type, district or search term."; }
+      else { h.textContent = "No updates yet"; p.textContent = S.editor ? "Use Post an update to share the first one." : "Updates from the hub team will appear here, newest first."; }
+      e.append(h, p); feed.appendChild(e); return;
+    }
+    list.forEach((p) => feed.appendChild(postEl(p)));
+
+    if (!S.scrolled && location.hash.startsWith("#post-")) {
+      const el = document.getElementById(location.hash.slice(1));
+      if (el) { S.scrolled = true; el.classList.add("target"); el.scrollIntoView({ block: "start" }); }
+    }
+  }
+
+  function postEl(p) {
+    const a = document.createElement("article"); a.className = "post"; a.id = "post-" + p.id;
+    const meta = document.createElement("div"); meta.className = "meta";
+    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = CAT_LABEL[p.category] || "Update";
+    const t = document.createElement("time"); t.dateTime = p.created_at || ""; t.textContent = fmtDate(p.created_at);
+    meta.append(tag, t);
+    if (p.district) { const d = document.createElement("span"); d.textContent = p.district; meta.appendChild(d); }
+    const h = document.createElement("h2"); h.textContent = p.title || "Untitled update";
+    a.append(meta, h);
+
+    if (p.photo_path) { const img = document.createElement("img"); img.className = "photo"; img.loading = "lazy"; img.alt = ""; img.src = photoUrl(p.photo_path); a.appendChild(img); }
+
+    const body = document.createElement("div"); body.className = "body";
+    String(p.body || "").split(/\n\s*\n/).forEach((para) => { if (para.trim()) { const el = document.createElement("p"); el.textContent = para.trim(); body.appendChild(el); } });
+    a.appendChild(body);
+    if ((p.body || "").length > 650) {
+      const open = S.expanded.has(p.id);
+      if (!open) body.classList.add("clamp");
+      const m = document.createElement("button"); m.type = "button"; m.className = "link more"; m.textContent = open ? "Show less" : "Read more";
+      m.onclick = () => { open ? S.expanded.delete(p.id) : S.expanded.add(p.id); render(); };
+      a.appendChild(m);
+    }
+
+    const by = document.createElement("footer"); by.className = "by";
+    const who = document.createElement("span"); who.className = "who"; who.textContent = p.author_name || "Hub team";
+    by.appendChild(who);
+    if (p.updated_at) { const ed = document.createElement("span"); ed.textContent = "Edited " + fmtDate(p.updated_at); by.appendChild(ed); }
+
+    const acts = document.createElement("span"); acts.className = "acts";
+    const share = document.createElement("button"); share.type = "button"; share.textContent = "Copy link";
+    share.onclick = async () => {
+      const url = location.origin + location.pathname + "#post-" + p.id;
+      try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; }
+      catch (e) { share.textContent = url; }
+      setTimeout(() => { share.textContent = "Copy link"; }, 2500);
+    };
+    acts.appendChild(share);
+    if (canManage(p)) {
+      if (S.confirmDel === p.id) {
+        const q = document.createElement("span"); q.textContent = "Delete this update?";
+        const yes = document.createElement("button"); yes.type = "button"; yes.className = "del"; yes.textContent = "Delete";
+        yes.onclick = () => deletePost(p);
+        const no = document.createElement("button"); no.type = "button"; no.textContent = "Keep";
+        no.onclick = () => { S.confirmDel = null; render(); };
+        acts.append(q, yes, no);
+      } else {
+        const ed = document.createElement("button"); ed.type = "button"; ed.textContent = "Edit"; ed.onclick = () => openComposer(p);
+        const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.textContent = "Delete";
+        del.onclick = () => { S.confirmDel = p.id; render(); };
+        acts.append(ed, del);
+      }
+    }
+    by.appendChild(acts);
+    a.appendChild(by);
+    return a;
+  }
+
+  async function loadPosts() {
+    const { data, error } = await S.sb.from("posts").select(COLS).order("created_at", { ascending: false }).limit(500);
+    if (error) { setStatus("Couldn't load the updates. Check your connection and reload the page."); console.error(error); render(); return; }
+    S.posts = data || [];
+    render();
+  }
+
+  // ---------- sign in ----------
+  async function loadEditor() {
+    S.editor = null;
+    if (uid()) {
+      const { data } = await S.sb.from("editors").select("display_name,is_admin").eq("user_id", uid()).maybeSingle();
+      S.editor = data || null;
+    }
+    renderAuth();
+    render();
+  }
+
+  function renderAuth() {
+    const line = $("authLine"); line.textContent = "";
+    if (uid()) {
+      const who = document.createElement("span");
+      who.append("Signed in as ");
+      const n = document.createElement("span"); n.className = "who"; n.textContent = (S.editor && S.editor.display_name) || S.session.user.email || "staff";
+      who.appendChild(n);
+      const out = document.createElement("button"); out.type = "button"; out.className = "link"; out.textContent = "Sign out";
+      out.onclick = async () => { await S.sb.auth.signOut(); closeComposer(); };
+      line.append(who, " ", out);
+      if (!S.editor) setStatus("This account is not on the Hub editors list yet, so it can't post. Ask the site admin to add you.");
+    } else {
+      const b = document.createElement("button"); b.type = "button"; b.className = "link"; b.id = "signinOpen"; b.textContent = "Staff sign in";
+      b.onclick = openSignin;
+      line.appendChild(b);
+    }
+    $("newBtn").hidden = !S.editor || !$("composer").hidden;
+  }
+
+  function openSignin() { $("signin").hidden = false; $("signinErr").hidden = true; window.scrollTo({ top: 0 }); $("sEmail").focus(); }
+  $("signinOpen").onclick = openSignin;
+  $("signinCancel").onclick = () => { $("signin").hidden = true; };
+  $("signin").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const email = $("sEmail").value.trim(), password = $("sPass").value;
+    const err = $("signinErr");
+    if (!email || !password) { err.textContent = "Enter your email and password."; err.hidden = false; return; }
+    const btn = $("signinBtn"); btn.disabled = true; btn.textContent = "Signing in...";
+    const { error } = await S.sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false; btn.textContent = "Sign in";
+    if (error) { err.textContent = /invalid/i.test(error.message) ? "That email and password don't match a staff account." : "Couldn't sign in. Check your connection and try again."; err.hidden = false; return; }
+    $("sPass").value = ""; $("signin").hidden = true; setStatus("");
+  });
+
+  // ---------- composer ----------
+  function readDraft() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (e) { return null; } }
+  function saveDraft() {
+    if (S.editing) return;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ title: $("fTitle").value, cat: $("fCat").value, district: $("fDistrict").value, body: $("fBody").value })); $("draftHint").textContent = "Draft kept on this device"; } catch (e) {}
+  }
+  function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} $("draftHint").textContent = ""; }
+  ["fTitle", "fBody", "fCat", "fDistrict"].forEach((id) => $(id).addEventListener("input", saveDraft));
+
+  function openComposer(post) {
+    S.editing = post || null; S.confirmDel = null;
+    $("formErr").hidden = true;
+    $("composerTitle").textContent = post ? "Edit update" : "New update";
+    $("saveBtn").textContent = post ? "Save changes" : "Publish update";
+    $("fPhoto").value = ""; $("fRemovePhoto").checked = false;
+    $("removePhotoWrap").hidden = !(post && post.photo_path);
+    if (post) {
+      $("fTitle").value = post.title || ""; $("fCat").value = post.category || "news";
+      $("fDistrict").value = post.district || NATIONAL; $("fBody").value = post.body || ""; $("draftHint").textContent = "";
+    } else {
+      const d = readDraft();
+      $("fTitle").value = d ? d.title || "" : ""; $("fCat").value = d && CAT_LABEL[d.cat] ? d.cat : "review";
+      $("fDistrict").value = d && d.district ? d.district : NATIONAL; $("fBody").value = d ? d.body || "" : "";
+      $("draftHint").textContent = d && (d.title || d.body) ? "Draft restored" : "";
+    }
+    $("composer").hidden = false; $("newBtn").hidden = true;
+    window.scrollTo({ top: 0 }); $("fTitle").focus();
+    render();
+  }
+  function closeComposer() { S.editing = null; $("composer").hidden = true; renderAuth(); render(); }
+  $("newBtn").onclick = () => openComposer(null);
+  $("cancelBtn").onclick = closeComposer;
+  const showFormErr = (msg) => { const e = $("formErr"); e.textContent = msg; e.hidden = false; };
+
+  async function uploadPhoto(file) {
+    const ext = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" })[file.type];
+    if (!ext) throw new Error("photo_type");
+    if (file.size > 10 * 1024 * 1024) throw new Error("photo_size");
+    const path = uid() + "/" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)) + "." + ext;
+    const { error } = await S.sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    if (error) throw error;
+    return path;
+  }
+  const removePhoto = async (path) => { if (path) { try { await S.sb.storage.from(BUCKET).remove([path]); } catch (e) {} } };
+
+  $("composer").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const title = $("fTitle").value.trim(), body = $("fBody").value.trim();
+    if (!title) { showFormErr("Add a headline."); $("fTitle").focus(); return; }
+    if (!body) { showFormErr("Write the update before publishing."); $("fBody").focus(); return; }
+    $("formErr").hidden = true;
+    const btn = $("saveBtn"); const label = btn.textContent; btn.disabled = true; btn.textContent = "Saving...";
+    let newPhoto = null;
+    try {
+      const file = $("fPhoto").files && $("fPhoto").files[0];
+      if (file) newPhoto = await uploadPhoto(file);
+      const fields = { title, body, category: $("fCat").value, district: $("fDistrict").value };
+      if (S.editing) {
+        const old = S.editing.photo_path;
+        if (newPhoto) fields.photo_path = newPhoto; else if ($("fRemovePhoto").checked) fields.photo_path = null;
+        const { error } = await S.sb.from("posts").update(fields).eq("id", S.editing.id);
+        if (error) throw error;
+        if (old && (newPhoto || $("fRemovePhoto").checked)) await removePhoto(old);
+      } else {
+        fields.photo_path = newPhoto;
+        const { error } = await S.sb.from("posts").insert(fields);
+        if (error) throw error;
+        clearDraft();
+      }
+      closeComposer();
+      await loadPosts();
+    } catch (err) {
+      if (newPhoto) await removePhoto(newPhoto);
+      const m = String((err && err.message) || "");
+      if (m === "photo_size") showFormErr("That photo is over 10 MB. Choose a smaller one.");
+      else if (m === "photo_type") showFormErr("Use a JPEG, PNG or WebP photo.");
+      else if (/row-level security|permission|not allowed|unauthorized/i.test(m)) showFormErr("Your account isn't allowed to post. Ask the site admin to add you to the editors list.");
+      else showFormErr("Couldn't save. Check your connection and try again; your text is still here.");
+      console.error(err);
+    } finally { btn.disabled = false; btn.textContent = label; }
+  });
+
+  async function deletePost(p) {
+    const { error } = await S.sb.from("posts").delete().eq("id", p.id);
+    S.confirmDel = null;
+    if (error) { setStatus("Couldn't delete that update. Try again."); render(); return; }
+    await removePhoto(p.photo_path);
+    await loadPosts();
+  }
+
+  // ---------- boot ----------
+  async function boot() {
+    const cfg = window.HUB_CONFIG || {};
+    const ready = cfg.supabaseUrl && cfg.supabaseAnonKey && !/YOUR-/.test(cfg.supabaseUrl + cfg.supabaseAnonKey);
+    if (!ready || !window.supabase) {
+      setStatus(!ready ? "This site isn't connected to its database yet. Add the Supabase Project URL and anon key to config.js." : "Couldn't load the site's database library. Check your connection and reload.");
+      S.posts = []; render(); $("signinOpen").hidden = true; return;
+    }
+    S.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    const { data } = await S.sb.auth.getSession();
+    S.session = data.session;
+    S.sb.auth.onAuthStateChange((_evt, session) => {
+      const changed = (session && session.user.id) !== uid();
+      S.session = session;
+      if (changed) setTimeout(() => { setStatus(""); loadEditor(); }, 0);
+    });
+    await Promise.all([loadPosts(), loadEditor()]);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
