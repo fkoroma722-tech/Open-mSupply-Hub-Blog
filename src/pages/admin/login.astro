@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-const base = import.meta.env.BASE_URL;
+import { sitePath } from "../../lib/site";
 ---
 
 <BaseLayout title="Staff login" description="Sign in to publish Open mSupply Hub stories.">
   <main class="shell admin-shell">
     <section class="admin-panel">
-      <a class="eyebrow" href={base}>Open mSupply Journal</a>
+      <a class="eyebrow" href={sitePath()}>Open mSupply Journal</a>
       <h1 class="admin-title">Staff sign in</h1>
       <p class="admin-intro">This area is for invited editorial staff. There is no public account registration.</p>
       <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
