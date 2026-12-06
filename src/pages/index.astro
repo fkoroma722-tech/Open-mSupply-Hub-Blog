@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { sitePath } from "../lib/site";
 
 const modules = import.meta.glob("../content/blog/*.md", { eager: true });
 const stories = Object.values(modules)
@@ -7,7 +8,7 @@ const stories = Object.values(modules)
   .sort((a, b) => new Date(b.date).valueOf() - new Date(a.date).valueOf());
 
 const labels = ["01", "02", "03"];
-const base = import.meta.env.BASE_URL;
+const base = sitePath();
 ---
 
 <BaseLayout
@@ -87,6 +88,7 @@ const base = import.meta.env.BASE_URL;
 
   <script>
     import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
+    import { sitePath } from "../lib/site";
 
     const container = document.querySelector<HTMLElement>("#community-stories");
     const status = document.querySelector<HTMLElement>("#community-status");
@@ -128,7 +130,7 @@ const base = import.meta.env.BASE_URL;
       }));
 
       for (const [index, post] of (posts ?? []).entries()) {
-        const href = new URL(`${import.meta.env.BASE_URL}blog/post/`, window.location.origin);
+        const href = new URL(sitePath("blog/post/"), window.location.origin);
         href.searchParams.set("id", post.id);
 
         const card = document.createElement("a");

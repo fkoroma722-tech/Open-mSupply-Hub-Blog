@@ -95,6 +95,7 @@ alter table public.posts enable row level security;
 alter table public.editors enable row level security;
 
 grant select, insert, update, delete on public.posts to anon, authenticated;
+grant usage on schema public to authenticated;
 grant select on public.editors to authenticated;
 
 drop policy if exists "Public can read posts" on public.posts;
