@@ -30,9 +30,9 @@ drafts are staff-only.
    administrator statement and run that statement separately. The invited
    user must exist in Supabase Auth before the SQL can add them to `editors`.
 5. To invite another staff member, invite them in **Authentication → Users**,
-   then run the second sample statement at the bottom of `setup.sql` with
-   their email and display name. Do not grant admin unless they should manage
-   every editor's posts.
+   then sign in as an administrator and add their email under **Staff login →
+   Settings → Editorial staff**. Choose Editor or Administrator there. Do not
+   grant Administrator unless they should manage all posts, settings, and staff.
 
 `setup.sql` enables database row-level security. Anyone can read published
 posts; only listed editors can create posts and only authors or administrators
@@ -69,9 +69,19 @@ their photos appear on the public homepage; drafts are only visible to signed
 in editors. Markdown stories already in `src/content/blog/` remain available
 as before.
 
-For an existing Supabase project, rerun the **complete, updated** `setup.sql`
-from this repository in its SQL Editor to add story display settings and
-refresh photo-storage permissions. The file is designed to be safe to rerun.
+For an existing Supabase project, rerun the **complete, latest** `setup.sql`
+from this repository in its SQL Editor to add any missing story columns
+(including `document_path`), create the blog settings table and staff-management
+functions, and refresh storage permissions. Run it in the same project whose
+URL is configured in GitHub Actions. The file is designed to be safe to rerun
+and asks Supabase to refresh its schema cache when complete.
+
+Administrators can use the **Settings** tab to change the site name, homepage
+copy, footer, categories, default story category/district/layout, preferred
+primary action after preview, contact and subscription links, social links,
+and color theme. The staff panel can add, rename, change roles, or remove
+existing invited users from the blog; invite the user in Supabase Authentication
+first. Removing someone from blog staff does not delete their Supabase account.
 
 The Story desk asks you to preview before saving, scheduling, or publishing.
 From the preview you can go back to edit, save a staff-only draft, publish

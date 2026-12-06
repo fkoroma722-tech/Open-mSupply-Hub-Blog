@@ -50,16 +50,38 @@ begin
   end if;
 end $$;
 
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'posts_category_check' and conrelid = 'public.posts'::regclass
-  ) then
-    alter table public.posts add constraint posts_category_check
-      check (category in ('review','rollout','training','mentoring','baseline','support','news'));
-  end if;
-end $$;
+alter table public.posts drop constraint if exists posts_category_check;
+
+create table if not exists public.blog_settings (
+  id integer primary key default 1 check (id = 1),
+  site_name text not null default 'Open mSupply Hub',
+  site_description text not null default 'Stories, insights, and field work from the Open mSupply Hub community.',
+  homepage_eyebrow text not null default 'Open mSupply Journal',
+  homepage_heading text not null default 'Better systems. Stronger supply chains.',
+  homepage_intro text not null default 'Ideas and field stories from the people building more reliable, accessible health supply chains.',
+  hero_stat_title text not null default 'One hub.',
+  hero_stat_text text not null default 'Shared lessons for supply chain teams, partners, and communities.',
+  footer_tagline text not null default 'Supply chain insight for stronger health systems',
+  categories text[] not null default array['news','review','rollout','training','mentoring','baseline','support'],
+  default_category text not null default 'news',
+  default_district text not null default 'National',
+  default_layout text not null default 'photo-top'
+    check (default_layout in ('photo-top','photo-left','photo-right','text-only')),
+  default_action text not null default 'draft'
+    check (default_action in ('draft','publish')),
+  contact_email text not null default 'hello@example.com',
+  newsletter_url text not null default '',
+  social_links jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(social_links) = 'array'),
+  theme text not null default 'forest'
+    check (theme in ('forest','ocean','plum','sunset')),
+  updated_at timestamptz not null default now(),
+  check (cardinality(categories) between 1 and 20),
+  check (default_category = any(categories))
+);
+
+insert into public.blog_settings (id) values (1)
+on conflict (id) do nothing;
 
 create index if not exists posts_created_at_idx on public.posts (created_at desc);
 
@@ -113,10 +135,27 @@ for each row execute function public.posts_stamp();
 
 alter table public.posts enable row level security;
 alter table public.editors enable row level security;
+alter table public.blog_settings enable row level security;
 
 grant select, insert, update, delete on public.posts to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant select on public.editors to authenticated;
+grant select on public.blog_settings to anon, authenticated;
+grant insert, update on public.blog_settings to authenticated;
+
+drop policy if exists "Public can read blog settings" on public.blog_settings;
+create policy "Public can read blog settings" on public.blog_settings
+  for select to anon, authenticated using (true);
+
+drop policy if exists "Admins can insert blog settings" on public.blog_settings;
+create policy "Admins can insert blog settings" on public.blog_settings
+  for insert to authenticated with check (public.is_admin());
+
+drop policy if exists "Admins can update blog settings" on public.blog_settings;
+create policy "Admins can update blog settings" on public.blog_settings
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
 
 drop policy if exists "Public can read posts" on public.posts;
 drop policy if exists "Public can read published posts" on public.posts;
@@ -148,10 +187,135 @@ drop policy if exists "Editors see own row" on public.editors;
 create policy "Editors see own row" on public.editors
   for select to authenticated using (user_id = auth.uid());
 
+drop policy if exists "Admins can view editorial staff" on public.editors;
+create policy "Admins can view editorial staff" on public.editors
+  for select to authenticated using (public.is_admin());
+
 revoke all on function public.is_editor() from public;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_editor() to authenticated;
 grant execute on function public.is_admin() to authenticated;
+
+create or replace function public.admin_list_editors()
+returns table (
+  user_id uuid,
+  email text,
+  display_name text,
+  is_admin boolean,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  return query
+    select e.user_id, u.email::text, e.display_name, e.is_admin, e.created_at
+    from public.editors e
+    join auth.users u on u.id = e.user_id
+    order by e.created_at asc;
+end;
+$$;
+
+create or replace function public.admin_add_editor(
+  p_email text,
+  p_display_name text,
+  p_is_admin boolean default false
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  invited_user_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if nullif(trim(p_email), '') is null or nullif(trim(p_display_name), '') is null
+      or char_length(trim(p_display_name)) > 100 then
+    raise exception 'Enter a valid email address and a display name of 1-100 characters';
+  end if;
+  select u.id into invited_user_id
+  from auth.users u
+  where lower(u.email) = lower(trim(p_email))
+  limit 1;
+  if invited_user_id is null then
+    raise exception 'Invite this person in Supabase Authentication first, then add them here';
+  end if;
+  insert into public.editors (user_id, display_name, is_admin)
+  values (invited_user_id, trim(p_display_name), coalesce(p_is_admin, false))
+  on conflict (user_id) do update
+    set display_name = excluded.display_name,
+        is_admin = excluded.is_admin;
+end;
+$$;
+
+create or replace function public.admin_update_editor(
+  p_user_id uuid,
+  p_display_name text,
+  p_is_admin boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if nullif(trim(p_display_name), '') is null or char_length(trim(p_display_name)) > 100 then
+    raise exception 'Display name must be between 1 and 100 characters';
+  end if;
+  if not exists (select 1 from public.editors e where e.user_id = p_user_id) then
+    raise exception 'Editorial account not found';
+  end if;
+  if not coalesce(p_is_admin, false)
+      and exists (select 1 from public.editors e where e.user_id = p_user_id and e.is_admin)
+      and (select count(*) from public.editors e where e.is_admin) <= 1 then
+    raise exception 'At least one administrator must remain';
+  end if;
+  update public.editors e
+  set display_name = trim(p_display_name),
+      is_admin = coalesce(p_is_admin, false)
+  where e.user_id = p_user_id;
+end;
+$$;
+
+create or replace function public.admin_remove_editor(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.editors e where e.user_id = p_user_id) then
+    raise exception 'Editorial account not found';
+  end if;
+  if exists (select 1 from public.editors e where e.user_id = p_user_id and e.is_admin)
+      and (select count(*) from public.editors e where e.is_admin) <= 1 then
+    raise exception 'The last administrator cannot be removed';
+  end if;
+  delete from public.editors e where e.user_id = p_user_id;
+end;
+$$;
+
+revoke all on function public.admin_list_editors() from public, anon;
+revoke all on function public.admin_add_editor(text, text, boolean) from public, anon;
+revoke all on function public.admin_update_editor(uuid, text, boolean) from public, anon;
+revoke all on function public.admin_remove_editor(uuid) from public, anon;
+grant execute on function public.admin_list_editors() to authenticated;
+grant execute on function public.admin_add_editor(text, text, boolean) to authenticated;
+grant execute on function public.admin_update_editor(uuid, text, boolean) to authenticated;
+grant execute on function public.admin_remove_editor(uuid) to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('post-photos', 'post-photos', false, 10485760, array['image/jpeg','image/png','image/webp'])
@@ -277,3 +441,5 @@ create policy "Owners and admins delete documents" on storage.objects
 -- from auth.users
 -- where email = 'staff@example.com'
 -- on conflict (user_id) do update set display_name = excluded.display_name;
+
+notify pgrst, 'reload schema';

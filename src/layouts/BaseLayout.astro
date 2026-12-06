@@ -21,19 +21,19 @@ const {
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href={sitePath("favicon.svg")} />
-    <title>{title} | Open mSupply Hub</title>
+    <title data-page-title={title}>{title} | Open mSupply Hub</title>
   </head>
   <body>
     <header class="site-header">
       <nav class="nav shell" aria-label="Main navigation">
         <a class="brand" href={sitePath()}>
           <span class="brand-mark">+</span>
-          <span>Open mSupply Hub</span>
+          <span data-site-name>Open mSupply Hub</span>
         </a>
         <div class="nav-links">
           <a href={sitePath("#stories")}>Stories</a>
           <a href={sitePath("#about")}>About</a>
-          <a class="button" href="mailto:hello@example.com">Get in touch</a>
+          <a class="button" id="contact-link" href="mailto:hello@example.com">Get in touch</a>
           <a class="button staff-login-link" href={sitePath("admin/")}>Staff login</a>
         </div>
       </nav>
@@ -41,10 +41,22 @@ const {
     <slot />
     <footer class="site-footer">
       <div class="footer-inner shell">
-        <span>© {new Date().getFullYear()} Open mSupply Hub</span>
-        <span>Supply chain insight for stronger health systems</span>
+        <span>© {new Date().getFullYear()} <span data-site-name>Open mSupply Hub</span></span>
+        <span data-setting-text="footer_tagline">Supply chain insight for stronger health systems</span>
+        <nav class="social-links" id="social-links" aria-label="Social links"></nav>
         <a href={sitePath("admin/")}>Staff login</a>
       </div>
     </footer>
+    <script>
+      import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
+      import { applyBlogSettings, fetchBlogSettings } from "../lib/blog-settings";
+
+      const client = getSupabaseClient();
+      if (client && isSupabaseConfigured) {
+        void fetchBlogSettings(client)
+          .then(applyBlogSettings)
+          .catch((error: unknown) => console.error("Could not load blog settings.", error));
+      }
+    </script>
   </body>
 </html>

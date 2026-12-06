@@ -19,16 +19,15 @@ const base = sitePath();
     <section class="hero" id="about">
       <div class="shell hero-grid">
         <div>
-          <span class="eyebrow">Open mSupply Journal</span>
-          <h1>Better systems. Stronger supply chains.</h1>
-          <p class="hero-copy">
-            Ideas and field stories from the people building more reliable, accessible
-            health supply chains.
+          <span class="eyebrow" data-setting-text="homepage_eyebrow">Open mSupply Journal</span>
+          <h1 data-setting-text="homepage_heading">Better systems. Stronger supply chains.</h1>
+          <p class="hero-copy" data-setting-text="homepage_intro">
+            Ideas and field stories from the people building more reliable, accessible health supply chains.
           </p>
         </div>
         <div class="hero-stat">
-          <strong>One hub.</strong>
-          Shared lessons for supply chain teams, partners, and communities.
+          <strong data-setting-text="hero_stat_title">One hub.</strong>
+          <span data-setting-text="hero_stat_text">Shared lessons for supply chain teams, partners, and communities.</span>
         </div>
       </div>
     </section>
@@ -40,7 +39,7 @@ const base = sitePath();
             <span class="eyebrow">Latest stories</span>
             <h2>From the field</h2>
           </div>
-          <a href="#newsletter">Subscribe →</a>
+          <a id="newsletter-link" href="#newsletter">Subscribe →</a>
         </div>
 
         <div class="story-grid">
@@ -78,7 +77,7 @@ const base = sitePath();
           <h2>Follow the work.</h2>
           <p>Monthly updates on supply chain innovation and field lessons.</p>
         </div>
-        <form class="subscribe" action="mailto:hello@example.com" method="get">
+        <form class="subscribe" id="subscribe-form" action="mailto:hello@example.com" method="get">
           <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required />
           <button type="submit">Subscribe</button>
         </form>
@@ -111,7 +110,9 @@ const base = sitePath();
         .limit(30);
       if (error) {
         if (status) {
-          status.textContent = "The latest team stories could not be loaded.";
+          status.textContent = error.code === "42703"
+            ? `The latest team stories could not be loaded: ${error.message}. Run the complete current setup.sql in this project's Supabase SQL Editor.`
+            : "The latest team stories could not be loaded.";
           status.classList.add("is-error");
         }
         console.error("Could not load published stories.", error);

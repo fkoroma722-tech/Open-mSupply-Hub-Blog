@@ -43,7 +43,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
         .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .maybeSingle();
       if (error) {
-        if (status) status.textContent = `This story could not be loaded: ${error.message}`;
+        const setupHint = error.code === "42703"
+          ? " The Supabase database is missing a required column. Run the complete current setup.sql in this project's SQL Editor, then reload."
+          : "";
+        if (status) status.textContent = `This story could not be loaded: ${error.message}.${setupHint}`;
         return;
       }
       if (!post) {
@@ -112,7 +115,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       }
       if (status && status.textContent === "Loading story…") status.hidden = true;
       if (story) story.hidden = false;
-      document.title = `${post.title} | Open mSupply Hub`;
+      document.title = `${post.title} | ${document.body.dataset.siteName ?? "Open mSupply Hub"}`;
     }
 
     void loadStory();
