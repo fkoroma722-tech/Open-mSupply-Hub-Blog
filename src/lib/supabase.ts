@@ -6,6 +6,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 export const photoBucket = "post-photos";
+export const documentBucket = "post-documents";
 
 let client: SupabaseClient | undefined;
 

@@ -12,12 +12,13 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       <p class="story-meta" id="story-meta"></p>
       <img class="article-photo" id="story-photo" alt="" hidden />
       <div class="article-content" id="story-body"></div>
+      <p class="story-attachment" id="story-attachment" hidden></p>
     </article>
   </main>
 
   <script>
-    import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
-    import { createStoryBody } from "../../lib/story-format";
+    import { documentBucket, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import { createStoryBody, createStoryExcerpt } from "../../lib/story-format";
 
     const status = document.querySelector<HTMLElement>("#story-status");
     const story = document.querySelector<HTMLElement>("#published-story");
@@ -36,9 +37,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
       const { data: post, error } = await client
         .from("posts")
-        .select("title,body,category,district,photo_path,layout,created_at")
+        .select("title,body,category,district,photo_path,document_path,document_name,layout,created_at")
         .eq("id", id)
         .eq("published", true)
+        .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .maybeSingle();
       if (error) {
         if (status) status.textContent = `This story could not be loaded: ${error.message}`;
@@ -55,12 +57,13 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       const meta = document.querySelector<HTMLElement>("#story-meta");
       const body = document.querySelector<HTMLElement>("#story-body");
       const photo = document.querySelector<HTMLImageElement>("#story-photo");
+      const attachment = document.querySelector<HTMLElement>("#story-attachment");
       const layout = ["photo-top", "photo-left", "photo-right", "text-only"].includes(post.layout)
         ? post.layout
         : "photo-top";
       if (title) title.textContent = post.title;
       if (category) category.textContent = post.category;
-      if (deck) deck.textContent = post.body.slice(0, 180).trim();
+      if (deck) deck.textContent = createStoryExcerpt(post.body);
       if (meta) meta.textContent = `${post.district} · ${new Date(post.created_at).toLocaleDateString()}`;
       if (body) {
         body.replaceChildren(createStoryBody(document, post.body));
@@ -86,6 +89,25 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
               status.textContent = "The story loaded, but the photo file could not be displayed.";
             }
           }, { once: true });
+        }
+      }
+      if (attachment && post.document_path && post.document_name) {
+        const { data: report, error: documentError } = await client.storage
+          .from(documentBucket)
+          .createSignedUrl(post.document_path, 3600, { download: post.document_name });
+        if (documentError) {
+          if (status) {
+            status.hidden = false;
+            status.textContent = `The story loaded, but its report could not be made available: ${documentError.message}`;
+          }
+          console.error("Could not create a download link for the story attachment.", documentError);
+        } else {
+          const link = document.createElement("a");
+          link.href = report.signedUrl;
+          link.textContent = `Download attached report: ${post.document_name}`;
+          link.setAttribute("download", post.document_name);
+          attachment.append(link);
+          attachment.hidden = false;
         }
       }
       if (status && status.textContent === "Loading story…") status.hidden = true;
