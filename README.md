@@ -73,10 +73,23 @@ For an existing Supabase project, rerun the **complete, updated** `setup.sql`
 from this repository in its SQL Editor to add story display settings and
 refresh photo-storage permissions. The file is designed to be safe to rerun.
 
-The Story desk includes a live preview and layout choices (photo above, left,
-right, or text only). To make words clickable in a story, write a Markdown
-link such as `[Open mSupply](https://example.com)` or select the words and use
-**Insert link**. Only `http://` and `https://` destinations are accepted.
+The Story desk asks you to preview before saving, scheduling, or publishing.
+From the preview you can go back to edit, save a staff-only draft, publish
+immediately, or schedule a future publish time (using your browser's local
+time). Scheduled stories become public automatically when the time arrives;
+no separate scheduler or manual republishing is required. Layout choices are
+photo above, photo left, photo right, or text only.
+
+To make words clickable in a story, select the words and use **Insert link**,
+then enter a full `https://` or `http://` address. You can also write a
+Markdown link such as `[Open mSupply](https://example.com)`.
+
+Reports can be attached as PDF, Word, PowerPoint, Excel, or CSV files up to
+25 MB. Attachments are stored privately and public readers receive a download
+link only when the story is published. To add a chart, choose Bar, Line, or
+Pie in **Add a chart**, enter a title, comma-separated labels and matching
+non-negative values, then select **Insert chart at cursor**. The live preview
+renders it before you publish.
 
 ## Local development and publishing
 

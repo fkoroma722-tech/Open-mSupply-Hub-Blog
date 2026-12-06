@@ -16,7 +16,11 @@ create table if not exists public.posts (
   category text not null,
   district text not null default 'National',
   photo_path text,
+  document_path text,
+  document_name text,
+  document_type text,
   published boolean not null default true,
+  publish_at timestamptz,
   author_id uuid references auth.users(id) on delete set null,
   author_name text,
   created_at timestamptz not null default now(),
@@ -26,7 +30,11 @@ create table if not exists public.posts (
 alter table public.posts add column if not exists published boolean not null default true;
 alter table public.posts add column if not exists district text not null default 'National';
 alter table public.posts add column if not exists photo_path text;
+alter table public.posts add column if not exists document_path text;
+alter table public.posts add column if not exists document_name text;
+alter table public.posts add column if not exists document_type text;
 alter table public.posts add column if not exists layout text not null default 'photo-top';
+alter table public.posts add column if not exists publish_at timestamptz;
 alter table public.posts add column if not exists author_id uuid references auth.users(id) on delete set null;
 alter table public.posts add column if not exists author_name text;
 alter table public.posts add column if not exists updated_at timestamptz;
@@ -107,13 +115,15 @@ alter table public.posts enable row level security;
 alter table public.editors enable row level security;
 
 grant select, insert, update, delete on public.posts to anon, authenticated;
-grant usage on schema public to authenticated;
+grant usage on schema public to anon, authenticated;
 grant select on public.editors to authenticated;
 
 drop policy if exists "Public can read posts" on public.posts;
 drop policy if exists "Public can read published posts" on public.posts;
 create policy "Public can read published posts" on public.posts
-  for select to anon using (published = true);
+  for select to anon using (
+    published = true and (publish_at is null or publish_at <= now())
+  );
 
 drop policy if exists "Editors can read all posts" on public.posts;
 create policy "Editors can read all posts" on public.posts
@@ -150,6 +160,28 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'post-documents',
+  'post-documents',
+  false,
+  26214400,
+  array[
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/csv'
+  ]
+)
+on conflict (id) do update set
+  public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
 grant usage on schema storage to anon, authenticated;
 grant select on table storage.objects to anon, authenticated;
 grant insert, delete on table storage.objects to authenticated;
@@ -173,6 +205,7 @@ create policy "Readers can view published photos" on storage.objects
       select 1 from public.posts
       where public.posts.photo_path = storage.objects.name
         and public.posts.published = true
+        and (public.posts.publish_at is null or public.posts.publish_at <= now())
     )
   );
 
@@ -185,6 +218,42 @@ create policy "Owners and admins delete photos" on storage.objects
   for delete to authenticated
   using (
     bucket_id = 'post-photos'
+    and public.is_editor()
+    and (owner_id = auth.uid()::text or public.is_admin())
+  );
+
+drop policy if exists "Editors upload documents" on storage.objects;
+create policy "Editors upload documents" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'post-documents'
+    and public.is_editor()
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Readers can view published documents" on storage.objects;
+drop policy if exists "Editors can view documents" on storage.objects;
+create policy "Readers can view published documents" on storage.objects
+  for select to anon
+  using (
+    bucket_id = 'post-documents'
+    and exists (
+      select 1 from public.posts
+      where public.posts.document_path = storage.objects.name
+        and public.posts.published = true
+        and (public.posts.publish_at is null or public.posts.publish_at <= now())
+    )
+  );
+
+create policy "Editors can view documents" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'post-documents' and public.is_editor());
+
+drop policy if exists "Owners and admins delete documents" on storage.objects;
+create policy "Owners and admins delete documents" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'post-documents'
     and public.is_editor()
     and (owner_id = auth.uid()::text or public.is_admin())
   );

@@ -89,6 +89,7 @@ const base = sitePath();
   <script>
     import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
     import { sitePath } from "../lib/site";
+    import { createStoryExcerpt } from "../lib/story-format";
 
     const container = document.querySelector<HTMLElement>("#community-stories");
     const status = document.querySelector<HTMLElement>("#community-status");
@@ -105,6 +106,7 @@ const base = sitePath();
         .from("posts")
         .select("id,title,body,category,district,photo_path,created_at")
         .eq("published", true)
+        .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .order("created_at", { ascending: false })
         .limit(30);
       if (error) {
@@ -161,7 +163,7 @@ const base = sitePath();
         const title = document.createElement("h3");
         title.textContent = post.title;
         const excerpt = document.createElement("p");
-        excerpt.textContent = post.body.length > 150 ? `${post.body.slice(0, 147).trim()}…` : post.body;
+        excerpt.textContent = createStoryExcerpt(post.body, 150);
         content.append(meta, title, excerpt);
         card.append(art, content);
         container.append(card);

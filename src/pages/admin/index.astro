@@ -16,9 +16,10 @@ import { sitePath } from "../../lib/site";
       <p class="form-status" id="admin-status" role="status" aria-live="polite">Checking staff access…</p>
 
       <div id="editor-workspace" hidden>
-        <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Drafts are visible to staff only; published stories and photos are public.</p>
+        <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Drafts stay staff-only; published stories, photos, and report links are public.</p>
         <form class="admin-form post-form" id="post-form">
           <input type="hidden" name="post-id" />
+          <div id="story-edit-fields">
           <label>Title
             <input type="text" name="title" maxlength="140" required />
           </label>
@@ -43,35 +44,58 @@ import { sitePath } from "../../lib/site";
           </label>
           <div class="editor-help">
             <button class="secondary-button" id="insert-link" type="button">Insert link</button>
-            <span>Use <code>[words to click](https://example.com)</code> for a clickable link. Leave a blank line between paragraphs.</span>
+            <span>Select the words first. Use <code>[words to click](https://example.com)</code> for a clickable link.</span>
           </div>
           <label>Photo (JPEG, PNG or WebP; up to 10 MB)
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
           </label>
-          <label class="checkbox-label">
-            <input type="checkbox" name="published" checked />
-            Publish now (uncheck to save as a staff-only draft)
+          <label>Report attachment (PDF, Word, PowerPoint, Excel or CSV; up to 25 MB)
+            <input type="file" name="document" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" />
+          </label>
+          <fieldset class="chart-builder">
+            <legend>Add a chart</legend>
+            <div class="form-row">
+              <label>Chart type
+                <select id="chart-type">
+                  <option value="bar">Bar</option>
+                  <option value="line">Line</option>
+                  <option value="pie">Pie</option>
+                </select>
+              </label>
+              <label>Chart title
+                <input id="chart-title" type="text" maxlength="120" placeholder="e.g. Stock availability by month" />
+              </label>
+            </div>
+            <label>Labels, separated by commas
+              <input id="chart-labels" type="text" placeholder="Jan, Feb, Mar" />
+            </label>
+            <label>Values in the same order, separated by commas
+              <input id="chart-values" type="text" placeholder="12, 18, 15" />
+            </label>
+            <button class="secondary-button" id="insert-chart" type="button">Insert chart at cursor</button>
+            <span class="muted">Use 2–12 labels and matching non-negative numbers. The chart appears in the preview.</span>
+          </fieldset>
+          <label class="preview-layout-control">Display option
+            <select id="display-layout">
+              <option value="photo-top">Photo above story</option>
+              <option value="photo-left">Photo on the left</option>
+              <option value="photo-right">Photo on the right</option>
+              <option value="text-only">Text only</option>
+            </select>
           </label>
           <div class="form-actions">
-            <button class="button" type="submit" id="save-post">Publish story</button>
+            <button class="button" type="button" id="preview-story">Preview story</button>
             <button class="secondary-button" type="button" id="cancel-edit" hidden>Cancel edit</button>
+          </div>
           </div>
         </form>
 
-        <section class="story-preview-panel" aria-labelledby="preview-heading">
+        <section class="story-preview-panel" id="story-preview-panel" aria-labelledby="preview-heading" hidden>
           <div class="preview-heading">
             <div>
-              <span class="eyebrow">Live preview</span>
+              <span class="eyebrow">Preview before publishing</span>
               <h2 id="preview-heading">How readers will see it</h2>
             </div>
-            <label class="preview-layout-control">Display option
-              <select id="display-layout">
-                <option value="photo-top">Photo above story</option>
-                <option value="photo-left">Photo on the left</option>
-                <option value="photo-right">Photo on the right</option>
-                <option value="text-only">Text only</option>
-              </select>
-            </label>
           </div>
           <article class="article story-preview" id="story-preview">
             <span class="eyebrow" id="preview-category">Category</span>
@@ -80,7 +104,18 @@ import { sitePath } from "../../lib/site";
             <p class="story-meta" id="preview-meta">National</p>
             <img class="article-photo" id="preview-photo" alt="" hidden />
             <div class="article-content" id="preview-body"></div>
+            <p id="preview-document" class="story-attachment" hidden></p>
           </article>
+          <div class="preview-actions">
+            <button class="secondary-button" id="back-to-edit" type="button">Back to editing</button>
+            <button class="secondary-button" id="save-draft" type="button">Save draft</button>
+            <label>Publish date and time
+              <input type="datetime-local" id="publish-at" />
+              <span class="muted">Uses your device's local time.</span>
+            </label>
+            <button class="secondary-button" id="schedule-story" type="button">Schedule publish</button>
+            <button class="button" id="publish-now" type="button">Publish now</button>
+          </div>
         </section>
 
         <section class="managed-posts">
@@ -92,8 +127,8 @@ import { sitePath } from "../../lib/site";
   </main>
 
   <script>
-    import { adminUrl, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
-    import { createStoryBody } from "../../lib/story-format";
+    import { adminUrl, documentBucket, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import { createStoryBody, createStoryExcerpt } from "../../lib/story-format";
     import type { User } from "@supabase/supabase-js";
 
     type DisplayLayout = "photo-top" | "photo-left" | "photo-right" | "text-only";
@@ -104,8 +139,12 @@ import { sitePath } from "../../lib/site";
       category: string;
       district: string;
       photo_path: string | null;
+      document_path: string | null;
+      document_name: string | null;
+      document_type: string | null;
       layout: DisplayLayout;
       published: boolean;
+      publish_at: string | null;
       author_id: string | null;
       author_name: string | null;
       created_at: string;
@@ -115,10 +154,15 @@ import { sitePath } from "../../lib/site";
     const workspace = document.querySelector<HTMLElement>("#editor-workspace");
     const list = document.querySelector<HTMLElement>("#post-list");
     const form = document.querySelector<HTMLFormElement>("#post-form");
-    const saveButton = document.querySelector<HTMLButtonElement>("#save-post");
+    const editFields = document.querySelector<HTMLElement>("#story-edit-fields");
+    const previewPanel = document.querySelector<HTMLElement>("#story-preview-panel");
+    const previewButton = document.querySelector<HTMLButtonElement>("#preview-story");
     const cancelButton = document.querySelector<HTMLButtonElement>("#cancel-edit");
     const layoutSelect = document.querySelector<HTMLSelectElement>("#display-layout");
     const previewPhoto = document.querySelector<HTMLImageElement>("#preview-photo");
+    const previewDocument = document.querySelector<HTMLElement>("#preview-document");
+    const scheduleInput = document.querySelector<HTMLInputElement>("#publish-at");
+    const previewActions = Array.from(document.querySelectorAll<HTMLButtonElement>("#save-draft, #schedule-story, #publish-now"));
     const client = getSupabaseClient();
     let activeUser: User | null = null;
     let activePost: Post | null = null;
@@ -126,6 +170,11 @@ import { sitePath } from "../../lib/site";
     let previewPhotoUrl: string | null = null;
     let storedPhotoUrl: string | null = null;
     let previewFile: File | null = null;
+    let activeDocumentName: string | null = null;
+    let previewDocumentUrl: string | null = null;
+    let storedDocumentUrl: string | null = null;
+    let previewDocumentFile: File | null = null;
+    let saving = false;
 
     const previewElements = {
       title: document.querySelector<HTMLElement>("#preview-title"),
@@ -134,6 +183,7 @@ import { sitePath } from "../../lib/site";
       meta: document.querySelector<HTMLElement>("#preview-meta"),
       body: document.querySelector<HTMLElement>("#preview-body"),
       article: document.querySelector<HTMLElement>("#story-preview"),
+      attachment: previewDocument,
     };
 
     function showStatus(message: string, isError = false) {
@@ -150,18 +200,32 @@ import { sitePath } from "../../lib/site";
       return element;
     }
 
+    function toLocalDateTimeValue(value: string): string {
+      const date = new Date(value);
+      date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+      return date.toISOString().slice(0, 16);
+    }
+
     function resetForm() {
       if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
       previewPhotoUrl = null;
       storedPhotoUrl = null;
       previewFile = null;
+      activeDocumentName = null;
+      if (previewDocumentUrl?.startsWith("blob:")) URL.revokeObjectURL(previewDocumentUrl);
+      previewDocumentUrl = null;
+      storedDocumentUrl = null;
+      previewDocumentFile = null;
       form?.reset();
       field("post-id").value = "";
       field("district").value = "National";
       if (layoutSelect) layoutSelect.value = "photo-top";
       activePost = null;
       updatePreview();
-      if (saveButton) saveButton.textContent = "Publish story";
+      if (editFields) editFields.hidden = false;
+      if (previewPanel) previewPanel.hidden = true;
+      if (scheduleInput) scheduleInput.value = "";
+      if (previewButton) previewButton.textContent = "Preview story";
       if (cancelButton) cancelButton.hidden = true;
     }
 
@@ -175,16 +239,14 @@ import { sitePath } from "../../lib/site";
       if (previewElements.title) previewElements.title.textContent = title || "Your story title";
       if (previewElements.category) previewElements.category.textContent = category || "Category";
       if (previewElements.deck) {
-        const excerpt = body.trim().replace(/\s+/g, " ");
-        previewElements.deck.textContent = excerpt
-          ? excerpt.slice(0, 180)
-          : "Your story preview will appear here as you write.";
+        previewElements.deck.textContent = createStoryExcerpt(body) || "Your story preview will appear here as you write.";
       }
       if (previewElements.meta) previewElements.meta.textContent = district || "National";
       if (previewElements.body) previewElements.body.replaceChildren(createStoryBody(document, body));
       previewElements.article?.setAttribute("data-layout", layout);
 
       const photoFile = (field("photo") as HTMLInputElement).files?.[0];
+      const documentFile = (field("document") as HTMLInputElement).files?.[0];
       if (photoFile !== previewFile) {
         if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
         previewPhotoUrl = photoFile ? URL.createObjectURL(photoFile) : null;
@@ -198,13 +260,36 @@ import { sitePath } from "../../lib/site";
         previewPhoto.hidden = true;
         previewPhoto.removeAttribute("src");
       }
+
+      if (previewElements.attachment) {
+        if (documentFile !== previewDocumentFile) {
+          if (previewDocumentUrl?.startsWith("blob:")) URL.revokeObjectURL(previewDocumentUrl);
+          previewDocumentUrl = documentFile ? URL.createObjectURL(documentFile) : storedDocumentUrl;
+          previewDocumentFile = documentFile ?? null;
+        }
+        previewElements.attachment.replaceChildren();
+        const documentName = documentFile?.name ?? activeDocumentName;
+        previewElements.attachment.hidden = !documentName;
+        if (documentName) {
+          const link = document.createElement("a");
+          link.textContent = `Download attached report: ${documentName}`;
+          if (previewDocumentUrl) {
+            link.href = previewDocumentUrl;
+            link.download = documentName;
+          } else {
+            link.href = "#";
+            link.addEventListener("click", (event) => event.preventDefault());
+          }
+          previewElements.attachment.append(link);
+        }
+      }
     }
 
     async function loadPosts() {
       if (!client || !list) return;
       const { data, error } = await client
         .from("posts")
-        .select("id,title,body,category,district,photo_path,layout,published,author_id,author_name,created_at")
+        .select("id,title,body,category,district,photo_path,document_path,document_name,document_type,layout,published,publish_at,author_id,author_name,created_at")
         .order("created_at", { ascending: false });
       if (error) {
         showStatus(`Stories could not be loaded: ${error.message}`, true);
@@ -228,7 +313,12 @@ import { sitePath } from "../../lib/site";
         title.textContent = post.title;
         const meta = document.createElement("p");
         meta.className = "story-meta";
-        meta.textContent = `${post.published ? "Published" : "Draft"} · ${post.category} · ${post.district}`;
+        const publishState = !post.published
+          ? "Draft"
+          : post.publish_at && new Date(post.publish_at) > new Date()
+            ? `Scheduled · ${new Date(post.publish_at).toLocaleString()}`
+            : "Published";
+        meta.textContent = `${publishState} · ${post.category} · ${post.district}`;
         summary.append(title, meta);
 
         const actions = document.createElement("div");
@@ -244,12 +334,21 @@ import { sitePath } from "../../lib/site";
           field("category").value = post.category;
           field("district").value = post.district;
           field("body").value = post.body;
-          (field("published") as HTMLInputElement).checked = post.published;
           if (layoutSelect) layoutSelect.value = post.layout ?? "photo-top";
+          activeDocumentName = post.document_name;
+          if (scheduleInput) {
+            scheduleInput.value = post.publish_at
+              ? toLocalDateTimeValue(post.publish_at)
+              : "";
+          }
           if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
           previewPhotoUrl = null;
           previewFile = null;
           storedPhotoUrl = null;
+          if (previewDocumentUrl?.startsWith("blob:")) URL.revokeObjectURL(previewDocumentUrl);
+          previewDocumentUrl = null;
+          storedDocumentUrl = null;
+          previewDocumentFile = null;
           if (post.photo_path && client) {
             void client.storage.from(photoBucket).createSignedUrl(post.photo_path, 3600).then(({ data, error }) => {
               if (error) {
@@ -260,8 +359,21 @@ import { sitePath } from "../../lib/site";
               updatePreview();
             });
           }
+          if (post.document_path && client) {
+            void client.storage.from(documentBucket).createSignedUrl(post.document_path, 3600, {
+              download: post.document_name ?? true,
+            }).then(({ data, error }) => {
+              if (error) {
+                showStatus(`Report preview unavailable: ${error.message}`, true);
+                return;
+              }
+              previewDocumentUrl = data.signedUrl;
+              storedDocumentUrl = data.signedUrl;
+              updatePreview();
+            });
+          }
           updatePreview();
-          if (saveButton) saveButton.textContent = "Save changes";
+          if (previewButton) previewButton.textContent = "Preview changes";
           if (cancelButton) cancelButton.hidden = false;
           form?.scrollIntoView({ behavior: "smooth" });
         });
@@ -280,6 +392,12 @@ import { sitePath } from "../../lib/site";
           if (post.photo_path) {
             const { error: photoError } = await client.storage.from(photoBucket).remove([post.photo_path]);
             if (photoError) photoRemovalError = photoError.message;
+          }
+          if (post.document_path) {
+            const { error: documentError } = await client.storage.from(documentBucket).remove([post.document_path]);
+            if (documentError) {
+              photoRemovalError = [photoRemovalError, documentError.message].filter(Boolean).join("; ");
+            }
           }
           showStatus(photoRemovalError
             ? `Story deleted, but its photo could not be removed: ${photoRemovalError}`
@@ -336,86 +454,177 @@ import { sitePath } from "../../lib/site";
       await loadPosts();
     }
 
-    form?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (!client || !activeUser) return;
+    form?.addEventListener("submit", (event) => event.preventDefault());
 
-      const title = field("title").value.trim();
-      const category = field("category").value;
-      const district = field("district").value.trim();
-      const body = field("body").value.trim();
-      const published = (field("published") as HTMLInputElement).checked;
-      const file = (field("photo") as HTMLInputElement).files?.[0];
-      let photoPath = activePost?.photo_path ?? null;
-      let newlyUploadedPath: string | null = null;
+    async function saveStory(action: "draft" | "schedule" | "publish"): Promise<void> {
+      if (!client || !activeUser || saving) return;
 
-      if (file) {
-        const extensions: Record<string, string> = {
-          "image/jpeg": "jpg",
-          "image/png": "png",
-          "image/webp": "webp",
-        };
-        const extension = extensions[file.type];
-        if (!extension || file.size > 10 * 1024 * 1024) {
-          showStatus("Choose a JPEG, PNG or WebP image smaller than 10 MB.", true);
+      let publishAt: string | null = null;
+      if (action === "schedule") {
+        const selectedTime = scheduleInput?.value;
+        const date = selectedTime ? new Date(selectedTime) : null;
+        if (!date || Number.isNaN(date.valueOf()) || date <= new Date()) {
+          showStatus("Choose a future date and time before scheduling.", true);
           return;
         }
-        newlyUploadedPath = `${activeUser.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await client.storage.from(photoBucket).upload(newlyUploadedPath, file, {
-          contentType: file.type,
+        publishAt = date.toISOString();
+      }
+
+      const photoFile = (field("photo") as HTMLInputElement).files?.[0];
+      const documentFile = (field("document") as HTMLInputElement).files?.[0];
+      const photoExtensions: Record<string, string> = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+      };
+      const documentMimes: Record<string, string> = {
+        pdf: "application/pdf",
+        doc: "application/msword",
+        docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ppt: "application/vnd.ms-powerpoint",
+        pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        xls: "application/vnd.ms-excel",
+        xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        csv: "text/csv",
+      };
+      const photoExtension = photoFile ? photoExtensions[photoFile.type] : undefined;
+      if (photoFile && (!photoExtension || photoFile.size > 10 * 1024 * 1024)) {
+        showStatus("Choose a JPEG, PNG or WebP image smaller than 10 MB.", true);
+        return;
+      }
+      const documentExtension = documentFile?.name.split(".").pop()?.toLowerCase();
+      const documentMime = documentExtension ? documentMimes[documentExtension] : undefined;
+      if (documentFile && (!documentMime || documentFile.size > 25 * 1024 * 1024)) {
+        showStatus("Choose a PDF, Word, PowerPoint, Excel or CSV file smaller than 25 MB.", true);
+        return;
+      }
+
+      saving = true;
+      previewActions.forEach((button) => { button.disabled = true; });
+      showStatus(action === "draft" ? "Saving draft…" : action === "schedule" ? "Scheduling story…" : "Publishing story…");
+      const uploaded: Array<{ bucket: string; path: string }> = [];
+      let photoPath = activePost?.photo_path ?? null;
+      let documentPath = activePost?.document_path ?? null;
+      let documentName = activePost?.document_name ?? null;
+      let documentType = activePost?.document_type ?? null;
+
+      if (photoFile && photoExtension) {
+        photoPath = `${activeUser.id}/${crypto.randomUUID()}.${photoExtension}`;
+        const { error } = await client.storage.from(photoBucket).upload(photoPath, photoFile, {
+          contentType: photoFile.type,
           upsert: false,
         });
-        if (uploadError) {
-          showStatus(`Photo upload failed: ${uploadError.message}`, true);
+        if (error) {
+          saving = false;
+          previewActions.forEach((button) => { button.disabled = false; });
+          showStatus(`Photo upload failed: ${error.message}`, true);
           return;
         }
-        photoPath = newlyUploadedPath;
+        uploaded.push({ bucket: photoBucket, path: photoPath });
+      }
+
+      if (documentFile && documentMime && documentExtension) {
+        documentPath = `${activeUser.id}/${crypto.randomUUID()}.${documentExtension}`;
+        const { error } = await client.storage.from(documentBucket).upload(documentPath, documentFile, {
+          contentType: documentMime,
+          upsert: false,
+        });
+        if (error) {
+          const cleanup = photoPath && photoFile
+            ? await client.storage.from(photoBucket).remove([photoPath])
+            : null;
+          saving = false;
+          previewActions.forEach((button) => { button.disabled = false; });
+          showStatus(`Report upload failed: ${error.message}${cleanup?.error ? ` Photo cleanup failed: ${cleanup.error.message}` : ""}`, true);
+          return;
+        }
+        uploaded.push({ bucket: documentBucket, path: documentPath });
+        documentName = documentFile.name;
+        documentType = documentMime;
       }
 
       const values = {
-        title,
-        category,
-        district,
-        body,
+        title: field("title").value.trim(),
+        category: field("category").value,
+        district: field("district").value.trim(),
+        body: field("body").value.trim(),
         photo_path: photoPath,
+        document_path: documentPath,
+        document_name: documentName,
+        document_type: documentType,
         layout: layoutSelect?.value ?? "photo-top",
-        published,
+        published: action !== "draft",
+        publish_at: publishAt,
       };
       const result = activePost
         ? await client.from("posts").update(values).eq("id", activePost.id).select("id").single()
         : await client.from("posts").insert(values).select("id").single();
 
       if (result.error) {
-        let cleanupMessage = "";
-        if (newlyUploadedPath) {
-          const { error: cleanupError } = await client.storage.from(photoBucket).remove([newlyUploadedPath]);
-          if (cleanupError) cleanupMessage = ` The uploaded photo could not be cleaned up: ${cleanupError.message}`;
+        const cleanupErrors: string[] = [];
+        for (const upload of uploaded) {
+          const { error } = await client.storage.from(upload.bucket).remove([upload.path]);
+          if (error) cleanupErrors.push(error.message);
         }
-        showStatus(`Story could not be saved: ${result.error.message}${cleanupMessage}`, true);
+        saving = false;
+        previewActions.forEach((button) => { button.disabled = false; });
+        showStatus(`Story could not be saved: ${result.error.message}${cleanupErrors.length ? ` Uploaded-file cleanup failed: ${cleanupErrors.join("; ")}` : ""}`, true);
         return;
       }
 
-      if (newlyUploadedPath && activePost?.photo_path) {
-        const { error: oldPhotoError } = await client.storage.from(photoBucket).remove([activePost.photo_path]);
-        showStatus(oldPhotoError
-          ? `Story saved, but the replaced photo could not be removed: ${oldPhotoError.message}`
-          : published ? "Story updated and published." : "Draft updated.", Boolean(oldPhotoError));
-      } else {
-        showStatus(published ? "Story published." : "Draft saved. It is not visible to public readers.");
+      const replaced: Array<{ bucket: string; path: string | null; replacement: boolean }> = [
+        { bucket: photoBucket, path: activePost?.photo_path ?? null, replacement: Boolean(photoFile) },
+        { bucket: documentBucket, path: activePost?.document_path ?? null, replacement: Boolean(documentFile) },
+      ];
+      const cleanupErrors: string[] = [];
+      for (const oldFile of replaced) {
+        if (oldFile.path && oldFile.replacement) {
+          const { error } = await client.storage.from(oldFile.bucket).remove([oldFile.path]);
+          if (error) cleanupErrors.push(error.message);
+        }
       }
+
+      const message = action === "draft"
+        ? "Draft saved. It is not visible to public readers."
+        : action === "schedule"
+          ? `Story scheduled for ${new Date(publishAt!).toLocaleString()}.`
+          : "Story published.";
+      showStatus(cleanupErrors.length ? `${message} An old attachment could not be removed: ${cleanupErrors.join("; ")}` : message, cleanupErrors.length > 0);
+      saving = false;
+      previewActions.forEach((button) => { button.disabled = false; });
       resetForm();
       await loadPosts();
+    }
+
+    previewButton?.addEventListener("click", () => {
+      if (!form?.reportValidity()) return;
+      updatePreview();
+      if (editFields) editFields.hidden = true;
+      if (previewPanel) previewPanel.hidden = false;
+      previewPanel?.scrollIntoView({ behavior: "smooth" });
+      if (scheduleInput) scheduleInput.min = toLocalDateTimeValue(new Date(Date.now() + 60_000).toISOString());
     });
 
+    document.querySelector<HTMLButtonElement>("#back-to-edit")?.addEventListener("click", () => {
+      if (editFields) editFields.hidden = false;
+      if (previewPanel) previewPanel.hidden = true;
+      form?.scrollIntoView({ behavior: "smooth" });
+    });
+    document.querySelector<HTMLButtonElement>("#save-draft")?.addEventListener("click", () => void saveStory("draft"));
+    document.querySelector<HTMLButtonElement>("#schedule-story")?.addEventListener("click", () => void saveStory("schedule"));
+    document.querySelector<HTMLButtonElement>("#publish-now")?.addEventListener("click", () => void saveStory("publish"));
+
     cancelButton?.addEventListener("click", resetForm);
-    for (const name of ["title", "category", "district", "body", "photo"]) {
+    for (const name of ["title", "category", "district", "body", "photo", "document"]) {
       field(name).addEventListener("input", updatePreview);
       field(name).addEventListener("change", updatePreview);
     }
     layoutSelect?.addEventListener("change", updatePreview);
     document.querySelector<HTMLButtonElement>("#insert-link")?.addEventListener("click", () => {
       const bodyField = field("body") as HTMLTextAreaElement;
-      const selectedText = bodyField.value.slice(bodyField.selectionStart, bodyField.selectionEnd) || "link text";
+      const start = bodyField.selectionStart;
+      const end = bodyField.selectionEnd;
+      const selectedText = bodyField.value.slice(start, end) || "link text";
       const url = window.prompt("Enter the full website address, including https://");
       if (!url) return;
       try {
@@ -424,12 +633,43 @@ import { sitePath } from "../../lib/site";
           throw new Error("Use an http or https address.");
         }
         const linkText = `[${selectedText}](${parsedUrl.href})`;
-        bodyField.setRangeText(linkText, bodyField.selectionStart, bodyField.selectionEnd, "end");
+        bodyField.setRangeText(linkText, start, end, "end");
         bodyField.dispatchEvent(new Event("input", { bubbles: true }));
         bodyField.focus();
       } catch {
         showStatus("Enter a valid website address beginning with https:// or http://.", true);
       }
+    });
+    document.querySelector<HTMLButtonElement>("#insert-chart")?.addEventListener("click", () => {
+      const bodyField = field("body") as HTMLTextAreaElement;
+      const chartType = document.querySelector<HTMLSelectElement>("#chart-type")?.value;
+      const title = document.querySelector<HTMLInputElement>("#chart-title")?.value.trim();
+      const labels = (document.querySelector<HTMLInputElement>("#chart-labels")?.value ?? "")
+        .split(",").map((label) => label.trim()).filter(Boolean);
+      const rawValues = (document.querySelector<HTMLInputElement>("#chart-values")?.value ?? "")
+        .split(",").map((value) => value.trim());
+      const values = rawValues.map(Number);
+      if (!title || !["bar", "line", "pie"].includes(chartType ?? "") ||
+          labels.length < 2 || labels.length > 12 || labels.length !== values.length ||
+          labels.some((label) => label.length > 80) ||
+          rawValues.some((value) => !value) ||
+          values.some((value) => !Number.isFinite(value) || value < 0)) {
+        showStatus("Enter a chart title, 2–12 labels, and the same number of non-negative numeric values.", true);
+        return;
+      }
+
+      const start = bodyField.selectionStart;
+      const end = bodyField.selectionEnd;
+      const before = bodyField.value.slice(0, start);
+      const after = bodyField.value.slice(end);
+      const prefix = before && !before.endsWith("\n\n") ? "\n\n" : "";
+      const suffix = after && !after.startsWith("\n\n") ? "\n\n" : "";
+      const spec = { type: chartType, title, labels, values };
+      const token = `[[chart:${encodeURIComponent(JSON.stringify(spec))}]]`;
+      bodyField.setRangeText(`${prefix}${token}${suffix}`, start, end, "end");
+      bodyField.dispatchEvent(new Event("input", { bubbles: true }));
+      bodyField.focus();
+      showStatus("Chart added to the story. Review it in the preview.");
     });
     document.querySelector<HTMLButtonElement>("#sign-out")?.addEventListener("click", async () => {
       if (!client) return;
