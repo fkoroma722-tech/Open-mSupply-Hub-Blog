@@ -23,6 +23,8 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 export function adminUrl(path = ""): string {
-  return new URL(`${import.meta.env.BASE_URL}admin/${path}`, window.location.origin).toString();
+  const basePath = import.meta.env.BASE_URL.replace(/\/+$/, "");
+  const adminPath = path.replace(/^\/+/, "");
+  return new URL(`${basePath}/admin/${adminPath}`, window.location.origin).toString();
 }
 
