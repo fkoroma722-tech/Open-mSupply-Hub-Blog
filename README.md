@@ -69,6 +69,15 @@ their photos appear on the public homepage; drafts are only visible to signed
 in editors. Markdown stories already in `src/content/blog/` remain available
 as before.
 
+For an existing Supabase project, rerun the **complete, updated** `setup.sql`
+from this repository in its SQL Editor to add story display settings and
+refresh photo-storage permissions. The file is designed to be safe to rerun.
+
+The Story desk includes a live preview and layout choices (photo above, left,
+right, or text only). To make words clickable in a story, write a Markdown
+link such as `[Open mSupply](https://example.com)` or select the words and use
+**Insert link**. Only `http://` and `https://` destinations are accepted.
+
 ## Local development and publishing
 
 ```sh

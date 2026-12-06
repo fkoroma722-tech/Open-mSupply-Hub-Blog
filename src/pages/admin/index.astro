@@ -41,6 +41,10 @@ import { sitePath } from "../../lib/site";
           <label>Story
             <textarea name="body" rows="12" maxlength="20000" required></textarea>
           </label>
+          <div class="editor-help">
+            <button class="secondary-button" id="insert-link" type="button">Insert link</button>
+            <span>Use <code>[words to click](https://example.com)</code> for a clickable link. Leave a blank line between paragraphs.</span>
+          </div>
           <label>Photo (JPEG, PNG or WebP; up to 10 MB)
             <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
           </label>
@@ -54,6 +58,31 @@ import { sitePath } from "../../lib/site";
           </div>
         </form>
 
+        <section class="story-preview-panel" aria-labelledby="preview-heading">
+          <div class="preview-heading">
+            <div>
+              <span class="eyebrow">Live preview</span>
+              <h2 id="preview-heading">How readers will see it</h2>
+            </div>
+            <label class="preview-layout-control">Display option
+              <select id="display-layout">
+                <option value="photo-top">Photo above story</option>
+                <option value="photo-left">Photo on the left</option>
+                <option value="photo-right">Photo on the right</option>
+                <option value="text-only">Text only</option>
+              </select>
+            </label>
+          </div>
+          <article class="article story-preview" id="story-preview">
+            <span class="eyebrow" id="preview-category">Category</span>
+            <h1 id="preview-title">Your story title</h1>
+            <p class="article-deck" id="preview-deck">Your story preview will appear here as you write.</p>
+            <p class="story-meta" id="preview-meta">National</p>
+            <img class="article-photo" id="preview-photo" alt="" hidden />
+            <div class="article-content" id="preview-body"></div>
+          </article>
+        </section>
+
         <section class="managed-posts">
           <h2>Editorial stories</h2>
           <div id="post-list" class="managed-post-list"></div>
@@ -64,8 +93,10 @@ import { sitePath } from "../../lib/site";
 
   <script>
     import { adminUrl, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import { createStoryBody } from "../../lib/story-format";
     import type { User } from "@supabase/supabase-js";
 
+    type DisplayLayout = "photo-top" | "photo-left" | "photo-right" | "text-only";
     type Post = {
       id: string;
       title: string;
@@ -73,6 +104,7 @@ import { sitePath } from "../../lib/site";
       category: string;
       district: string;
       photo_path: string | null;
+      layout: DisplayLayout;
       published: boolean;
       author_id: string | null;
       author_name: string | null;
@@ -85,10 +117,24 @@ import { sitePath } from "../../lib/site";
     const form = document.querySelector<HTMLFormElement>("#post-form");
     const saveButton = document.querySelector<HTMLButtonElement>("#save-post");
     const cancelButton = document.querySelector<HTMLButtonElement>("#cancel-edit");
+    const layoutSelect = document.querySelector<HTMLSelectElement>("#display-layout");
+    const previewPhoto = document.querySelector<HTMLImageElement>("#preview-photo");
     const client = getSupabaseClient();
     let activeUser: User | null = null;
     let activePost: Post | null = null;
     let canManageAll = false;
+    let previewPhotoUrl: string | null = null;
+    let storedPhotoUrl: string | null = null;
+    let previewFile: File | null = null;
+
+    const previewElements = {
+      title: document.querySelector<HTMLElement>("#preview-title"),
+      category: document.querySelector<HTMLElement>("#preview-category"),
+      deck: document.querySelector<HTMLElement>("#preview-deck"),
+      meta: document.querySelector<HTMLElement>("#preview-meta"),
+      body: document.querySelector<HTMLElement>("#preview-body"),
+      article: document.querySelector<HTMLElement>("#story-preview"),
+    };
 
     function showStatus(message: string, isError = false) {
       if (!status) return;
@@ -105,19 +151,60 @@ import { sitePath } from "../../lib/site";
     }
 
     function resetForm() {
+      if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
+      previewPhotoUrl = null;
+      storedPhotoUrl = null;
+      previewFile = null;
       form?.reset();
       field("post-id").value = "";
       field("district").value = "National";
+      if (layoutSelect) layoutSelect.value = "photo-top";
       activePost = null;
+      updatePreview();
       if (saveButton) saveButton.textContent = "Publish story";
       if (cancelButton) cancelButton.hidden = true;
+    }
+
+    function updatePreview() {
+      const title = field("title").value.trim();
+      const body = field("body").value;
+      const category = field("category").value;
+      const district = field("district").value.trim();
+      const layout = (layoutSelect?.value ?? "photo-top") as DisplayLayout;
+
+      if (previewElements.title) previewElements.title.textContent = title || "Your story title";
+      if (previewElements.category) previewElements.category.textContent = category || "Category";
+      if (previewElements.deck) {
+        const excerpt = body.trim().replace(/\s+/g, " ");
+        previewElements.deck.textContent = excerpt
+          ? excerpt.slice(0, 180)
+          : "Your story preview will appear here as you write.";
+      }
+      if (previewElements.meta) previewElements.meta.textContent = district || "National";
+      if (previewElements.body) previewElements.body.replaceChildren(createStoryBody(document, body));
+      previewElements.article?.setAttribute("data-layout", layout);
+
+      const photoFile = (field("photo") as HTMLInputElement).files?.[0];
+      if (photoFile !== previewFile) {
+        if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
+        previewPhotoUrl = photoFile ? URL.createObjectURL(photoFile) : null;
+        previewFile = photoFile ?? null;
+      }
+      if (previewPhoto && (previewPhotoUrl || storedPhotoUrl) && layout !== "text-only") {
+        previewPhoto.src = previewPhotoUrl ?? storedPhotoUrl!;
+        previewPhoto.alt = title || "Story photo preview";
+        previewPhoto.hidden = false;
+      } else if (previewPhoto) {
+        previewPhoto.hidden = true;
+        previewPhoto.removeAttribute("src");
+      }
     }
 
     async function loadPosts() {
       if (!client || !list) return;
       const { data, error } = await client
         .from("posts")
-        .select("id,title,body,category,district,photo_path,published,author_id,author_name,created_at")
+        .select("id,title,body,category,district,photo_path,layout,published,author_id,author_name,created_at")
         .order("created_at", { ascending: false });
       if (error) {
         showStatus(`Stories could not be loaded: ${error.message}`, true);
@@ -158,6 +245,22 @@ import { sitePath } from "../../lib/site";
           field("district").value = post.district;
           field("body").value = post.body;
           (field("published") as HTMLInputElement).checked = post.published;
+          if (layoutSelect) layoutSelect.value = post.layout ?? "photo-top";
+          if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
+          previewPhotoUrl = null;
+          previewFile = null;
+          storedPhotoUrl = null;
+          if (post.photo_path && client) {
+            void client.storage.from(photoBucket).createSignedUrl(post.photo_path, 3600).then(({ data, error }) => {
+              if (error) {
+                showStatus(`Photo preview unavailable: ${error.message}`, true);
+                return;
+              }
+              storedPhotoUrl = data.signedUrl;
+              updatePreview();
+            });
+          }
+          updatePreview();
           if (saveButton) saveButton.textContent = "Save changes";
           if (cancelButton) cancelButton.hidden = false;
           form?.scrollIntoView({ behavior: "smooth" });
@@ -275,6 +378,7 @@ import { sitePath } from "../../lib/site";
         district,
         body,
         photo_path: photoPath,
+        layout: layoutSelect?.value ?? "photo-top",
         published,
       };
       const result = activePost
@@ -304,6 +408,29 @@ import { sitePath } from "../../lib/site";
     });
 
     cancelButton?.addEventListener("click", resetForm);
+    for (const name of ["title", "category", "district", "body", "photo"]) {
+      field(name).addEventListener("input", updatePreview);
+      field(name).addEventListener("change", updatePreview);
+    }
+    layoutSelect?.addEventListener("change", updatePreview);
+    document.querySelector<HTMLButtonElement>("#insert-link")?.addEventListener("click", () => {
+      const bodyField = field("body") as HTMLTextAreaElement;
+      const selectedText = bodyField.value.slice(bodyField.selectionStart, bodyField.selectionEnd) || "link text";
+      const url = window.prompt("Enter the full website address, including https://");
+      if (!url) return;
+      try {
+        const parsedUrl = new URL(url);
+        if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+          throw new Error("Use an http or https address.");
+        }
+        const linkText = `[${selectedText}](${parsedUrl.href})`;
+        bodyField.setRangeText(linkText, bodyField.selectionStart, bodyField.selectionEnd, "end");
+        bodyField.dispatchEvent(new Event("input", { bubbles: true }));
+        bodyField.focus();
+      } catch {
+        showStatus("Enter a valid website address beginning with https:// or http://.", true);
+      }
+    });
     document.querySelector<HTMLButtonElement>("#sign-out")?.addEventListener("click", async () => {
       if (!client) return;
       const { error } = await client.auth.signOut();
@@ -315,6 +442,7 @@ import { sitePath } from "../../lib/site";
     });
 
     void initialize();
+    updatePreview();
   </script>
 </BaseLayout>
 

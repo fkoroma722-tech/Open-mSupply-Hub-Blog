@@ -26,9 +26,21 @@ create table if not exists public.posts (
 alter table public.posts add column if not exists published boolean not null default true;
 alter table public.posts add column if not exists district text not null default 'National';
 alter table public.posts add column if not exists photo_path text;
+alter table public.posts add column if not exists layout text not null default 'photo-top';
 alter table public.posts add column if not exists author_id uuid references auth.users(id) on delete set null;
 alter table public.posts add column if not exists author_name text;
 alter table public.posts add column if not exists updated_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'posts_layout_check' and conrelid = 'public.posts'::regclass
+  ) then
+    alter table public.posts add constraint posts_layout_check
+      check (layout in ('photo-top','photo-left','photo-right','text-only'));
+  end if;
+end $$;
 
 do $$
 begin
@@ -137,6 +149,10 @@ on conflict (id) do update set
   public = false,
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
+
+grant usage on schema storage to anon, authenticated;
+grant select on table storage.objects to anon, authenticated;
+grant insert, delete on table storage.objects to authenticated;
 
 drop policy if exists "Editors upload photos" on storage.objects;
 create policy "Editors upload photos" on storage.objects

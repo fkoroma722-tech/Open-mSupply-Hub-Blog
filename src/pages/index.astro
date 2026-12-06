@@ -118,15 +118,15 @@ const base = sitePath();
 
       container.replaceChildren();
       const photoResults = await Promise.all((posts ?? []).map(async (post) => {
-        if (!post.photo_path) return { url: null, failed: false };
+        if (!post.photo_path) return { url: null, error: null };
         const { data, error: photoError } = await client.storage
           .from(photoBucket)
           .createSignedUrl(post.photo_path, 3600);
         if (photoError) {
           console.error("Could not load a published story photo.", photoError);
-          return { url: null, failed: true };
+          return { url: null, error: photoError.message };
         }
-        return { url: data.signedUrl, failed: false };
+        return { url: data.signedUrl, error: null };
       }));
 
       for (const [index, post] of (posts ?? []).entries()) {
@@ -142,6 +142,13 @@ const base = sitePath();
           const image = document.createElement("img");
           image.src = photoResults[index].url;
           image.alt = "";
+          image.addEventListener("error", () => {
+            image.hidden = true;
+            if (status) {
+              status.textContent = `A story photo could not be displayed. Check the post-photos storage read policy.`;
+              status.classList.add("is-error");
+            }
+          }, { once: true });
           art.append(image);
         } else {
           art.textContent = post.category.slice(0, 1).toUpperCase();
@@ -160,8 +167,9 @@ const base = sitePath();
         container.append(card);
       }
       if (!posts?.length && status) status.textContent = "New team stories will appear here.";
-      else if (status && photoResults.some((result) => result.failed)) {
-        status.textContent = "Some story photos could not be loaded.";
+      else if (status && photoResults.some((result) => result.error)) {
+        const firstPhotoError = photoResults.find((result) => result.error)?.error;
+        status.textContent = `A story photo could not be loaded: ${firstPhotoError}. In Supabase, rerun the post-photos storage policies from setup.sql.`;
         status.classList.add("is-error");
       } else if (status) status.textContent = "";
     }
