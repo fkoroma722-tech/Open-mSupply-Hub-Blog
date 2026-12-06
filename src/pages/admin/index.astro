@@ -16,6 +16,11 @@ import { sitePath } from "../../lib/site";
       <p class="form-status" id="admin-status" role="status" aria-live="polite">Checking staff access…</p>
 
       <div id="editor-workspace" hidden>
+        <nav class="admin-tabs" aria-label="Admin sections">
+          <button type="button" class="admin-tab is-active" data-admin-view="stories">Stories</button>
+          <button type="button" class="admin-tab" data-admin-view="settings" id="settings-tab" hidden>Settings</button>
+        </nav>
+        <div id="stories-workspace">
         <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Drafts stay staff-only; published stories, photos, and report links are public.</p>
         <form class="admin-form post-form" id="post-form">
           <input type="hidden" name="post-id" />
@@ -122,12 +127,127 @@ import { sitePath } from "../../lib/site";
           <h2>Editorial stories</h2>
           <div id="post-list" class="managed-post-list"></div>
         </section>
+        </div>
+
+        <section id="settings-workspace" hidden>
+          <div class="settings-intro">
+            <h2>Blog settings</h2>
+            <p>Changes here update the public blog and editor defaults. Inviting an account still starts in Supabase Authentication.</p>
+          </div>
+          <form class="admin-form settings-form" id="blog-settings-form">
+            <fieldset>
+              <legend>Site and homepage</legend>
+              <label>Site name
+                <input type="text" name="site_name" maxlength="80" required />
+              </label>
+              <label>Site description
+                <textarea name="site_description" rows="2" maxlength="300" required></textarea>
+              </label>
+              <label>Homepage eyebrow
+                <input type="text" name="homepage_eyebrow" maxlength="80" required />
+              </label>
+              <label>Homepage heading
+                <input type="text" name="homepage_heading" maxlength="160" required />
+              </label>
+              <label>Homepage introduction
+                <textarea name="homepage_intro" rows="3" maxlength="400" required></textarea>
+              </label>
+              <div class="form-row">
+                <label>Feature title
+                  <input type="text" name="hero_stat_title" maxlength="80" required />
+                </label>
+                <label>Feature text
+                  <input type="text" name="hero_stat_text" maxlength="180" required />
+                </label>
+              </div>
+              <label>Footer tagline
+                <input type="text" name="footer_tagline" maxlength="160" required />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Story categories and defaults</legend>
+              <label>Categories (one per line; letters, numbers, spaces and hyphens)
+                <textarea id="settings-categories" rows="7" required></textarea>
+              </label>
+              <div class="form-row">
+                <label>Default category
+                  <select name="default_category" id="settings-default-category" required></select>
+                </label>
+                <label>Default district
+                  <input type="text" name="default_district" maxlength="100" required />
+                </label>
+              </div>
+              <div class="form-row">
+                <label>Default story layout
+                  <select name="default_layout">
+                    <option value="photo-top">Photo above story</option>
+                    <option value="photo-left">Photo on the left</option>
+                    <option value="photo-right">Photo on the right</option>
+                    <option value="text-only">Text only</option>
+                  </select>
+                </label>
+                <label>Primary action after preview
+                  <select name="default_action">
+                    <option value="draft">Save draft</option>
+                    <option value="publish">Publish now</option>
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Contact, subscriptions, and social links</legend>
+              <label>Contact email
+                <input type="email" name="contact_email" maxlength="254" required />
+              </label>
+              <label>Subscription page URL (optional)
+                <input type="url" name="newsletter_url" maxlength="500" placeholder="https://example.com/subscribe" />
+              </label>
+              <label>Social links (one per line: Name | https://address)
+                <textarea id="settings-social-links" rows="4" placeholder="Facebook | https://facebook.com/example"></textarea>
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Appearance</legend>
+              <label>Color theme
+                <select name="theme">
+                  <option value="forest">Forest</option>
+                  <option value="ocean">Ocean</option>
+                  <option value="plum">Plum</option>
+                  <option value="sunset">Sunset</option>
+                </select>
+              </label>
+            </fieldset>
+            <button class="button" type="submit" id="save-settings">Save settings</button>
+          </form>
+
+          <section class="staff-settings">
+            <h2>Editorial staff</h2>
+            <p class="muted">First invite the person under Supabase Authentication → Users. Then add their invited email here and choose their access level.</p>
+            <form class="admin-form staff-add-form" id="staff-add-form">
+              <div class="form-row">
+                <label>Invited email
+                  <input type="email" name="email" maxlength="254" required />
+                </label>
+                <label>Display name
+                  <input type="text" name="display_name" maxlength="100" required />
+                </label>
+              </div>
+              <label class="checkbox-label"><input type="checkbox" name="is_admin" /> Administrator (can manage blog settings and staff)</label>
+              <button class="secondary-button" type="submit">Add invited staff member</button>
+            </form>
+            <div id="staff-list" class="staff-list" aria-live="polite"></div>
+          </section>
+        </section>
       </div>
     </section>
   </main>
 
   <script>
     import { adminUrl, documentBucket, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import { applyBlogSettings, defaultBlogSettings, fetchBlogSettings, type BlogSettings, type SocialLink } from "../../lib/blog-settings";
     import { createStoryBody, createStoryExcerpt } from "../../lib/story-format";
     import type { User } from "@supabase/supabase-js";
 
@@ -149,11 +269,27 @@ import { sitePath } from "../../lib/site";
       author_name: string | null;
       created_at: string;
     };
+    type StaffMember = {
+      user_id: string;
+      email: string;
+      display_name: string;
+      is_admin: boolean;
+      created_at: string;
+    };
 
     const status = document.querySelector<HTMLElement>("#admin-status");
     const workspace = document.querySelector<HTMLElement>("#editor-workspace");
+    const storiesWorkspace = document.querySelector<HTMLElement>("#stories-workspace");
+    const settingsWorkspace = document.querySelector<HTMLElement>("#settings-workspace");
+    const settingsTab = document.querySelector<HTMLButtonElement>("#settings-tab");
     const list = document.querySelector<HTMLElement>("#post-list");
     const form = document.querySelector<HTMLFormElement>("#post-form");
+    const settingsForm = document.querySelector<HTMLFormElement>("#blog-settings-form");
+    const staffAddForm = document.querySelector<HTMLFormElement>("#staff-add-form");
+    const staffList = document.querySelector<HTMLElement>("#staff-list");
+    const settingsCategoryArea = document.querySelector<HTMLTextAreaElement>("#settings-categories");
+    const settingsSocialArea = document.querySelector<HTMLTextAreaElement>("#settings-social-links");
+    const settingsDefaultCategory = document.querySelector<HTMLSelectElement>("#settings-default-category");
     const editFields = document.querySelector<HTMLElement>("#story-edit-fields");
     const previewPanel = document.querySelector<HTMLElement>("#story-preview-panel");
     const previewButton = document.querySelector<HTMLButtonElement>("#preview-story");
@@ -175,6 +311,7 @@ import { sitePath } from "../../lib/site";
     let storedDocumentUrl: string | null = null;
     let previewDocumentFile: File | null = null;
     let saving = false;
+    let blogSettings: BlogSettings = { ...defaultBlogSettings };
 
     const previewElements = {
       title: document.querySelector<HTMLElement>("#preview-title"),
@@ -200,6 +337,84 @@ import { sitePath } from "../../lib/site";
       return element;
     }
 
+    function settingField(name: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
+      const element = settingsForm?.elements.namedItem(name);
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)) {
+        throw new Error(`Missing settings field: ${name}`);
+      }
+      return element;
+    }
+
+    function categoryLabel(value: string): string {
+      return value.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+    }
+
+    function categorySlug(value: string): string {
+      return value.trim().toLowerCase().replace(/[\s-]+/g, "-");
+    }
+
+    function populateCategorySelect(select: HTMLSelectElement, categories: string[], selectedValue?: string) {
+      const selected = selectedValue ?? select.value;
+      select.replaceChildren();
+      for (const category of categories) {
+        const option = document.createElement("option");
+        option.value = category;
+        option.textContent = categoryLabel(category);
+        select.append(option);
+      }
+      if (selected && !categories.includes(selected)) {
+        const legacyOption = document.createElement("option");
+        legacyOption.value = selected;
+        legacyOption.textContent = `${categoryLabel(selected)} (existing story)`;
+        select.append(legacyOption);
+      }
+      if (selected) select.value = selected;
+    }
+
+    function populateSettingsForm() {
+      for (const name of [
+        "site_name", "site_description", "homepage_eyebrow", "homepage_heading",
+        "homepage_intro", "hero_stat_title", "hero_stat_text", "footer_tagline",
+        "default_district", "default_layout", "default_action", "contact_email",
+        "newsletter_url", "theme",
+      ]) {
+        settingField(name).value = String(blogSettings[name as keyof BlogSettings] ?? "");
+      }
+      if (settingsCategoryArea) {
+        settingsCategoryArea.value = blogSettings.categories.map(categoryLabel).join("\n");
+      }
+      if (settingsDefaultCategory) {
+        populateCategorySelect(settingsDefaultCategory, blogSettings.categories, blogSettings.default_category);
+      }
+      if (settingsSocialArea) {
+        settingsSocialArea.value = blogSettings.social_links
+          .map(({ label, url }) => `${label} | ${url}`)
+          .join("\n");
+      }
+    }
+
+    function refreshSettingsCategoryOptions() {
+      if (!settingsCategoryArea || !settingsDefaultCategory) return;
+      const categories = settingsCategoryArea.value
+        .split(/\r?\n/)
+        .map(categorySlug)
+        .filter(Boolean);
+      populateCategorySelect(settingsDefaultCategory, [...new Set(categories)], settingsDefaultCategory.value);
+    }
+
+    function updatePrimaryAction() {
+      const saveDraft = document.querySelector<HTMLButtonElement>("#save-draft");
+      const publishNow = document.querySelector<HTMLButtonElement>("#publish-now");
+      if (!saveDraft || !publishNow) return;
+      const draftIsPrimary = blogSettings.default_action === "draft";
+      saveDraft.classList.toggle("button", draftIsPrimary);
+      saveDraft.classList.toggle("secondary-button", !draftIsPrimary);
+      publishNow.classList.toggle("button", !draftIsPrimary);
+      publishNow.classList.toggle("secondary-button", draftIsPrimary);
+      saveDraft.setAttribute("aria-label", draftIsPrimary ? "Default: save draft" : "Save draft");
+      publishNow.setAttribute("aria-label", draftIsPrimary ? "Publish now" : "Default: publish now");
+    }
+
     function toLocalDateTimeValue(value: string): string {
       const date = new Date(value);
       date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -218,9 +433,12 @@ import { sitePath } from "../../lib/site";
       previewDocumentFile = null;
       form?.reset();
       field("post-id").value = "";
-      field("district").value = "National";
-      if (layoutSelect) layoutSelect.value = "photo-top";
+      populateCategorySelect(field("category") as HTMLSelectElement, blogSettings.categories, blogSettings.default_category);
+      field("category").value = blogSettings.default_category;
+      field("district").value = blogSettings.default_district;
+      if (layoutSelect) layoutSelect.value = blogSettings.default_layout;
       activePost = null;
+      updatePrimaryAction();
       updatePreview();
       if (editFields) editFields.hidden = false;
       if (previewPanel) previewPanel.hidden = true;
@@ -331,6 +549,7 @@ import { sitePath } from "../../lib/site";
           activePost = post;
           field("post-id").value = post.id;
           field("title").value = post.title;
+          populateCategorySelect(field("category") as HTMLSelectElement, blogSettings.categories, post.category);
           field("category").value = post.category;
           field("district").value = post.district;
           field("body").value = post.body;
@@ -414,6 +633,192 @@ import { sitePath } from "../../lib/site";
       }
     }
 
+    async function loadBlogSettings() {
+      if (!client) return;
+      try {
+        blogSettings = await fetchBlogSettings(client);
+        populateSettingsForm();
+        populateCategorySelect(field("category") as HTMLSelectElement, blogSettings.categories, blogSettings.default_category);
+        applyBlogSettings(blogSettings);
+        updatePrimaryAction();
+        resetForm();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        showStatus(`Blog settings could not be loaded: ${message}. Run the complete current setup.sql in Supabase.`, true);
+      }
+    }
+
+    function parseSocialLinks(): SocialLink[] | null {
+      if (!settingsSocialArea) return [];
+      const entries = settingsSocialArea.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const links: SocialLink[] = [];
+      for (const entry of entries) {
+        const separator = entry.indexOf("|");
+        if (separator < 1) return null;
+        const label = entry.slice(0, separator).trim();
+        const rawUrl = entry.slice(separator + 1).trim();
+        try {
+          const url = new URL(rawUrl);
+          if (!label || label.length > 40 || (url.protocol !== "https:" && url.protocol !== "http:")) return null;
+          links.push({ label, url: url.href });
+        } catch {
+          return null;
+        }
+      }
+      return links.length <= 8 ? links : null;
+    }
+
+    async function saveBlogSettings() {
+      if (!client || !settingsForm || !settingsForm.reportValidity()) return;
+      const rawCategories = (settingsCategoryArea?.value ?? "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+      if (rawCategories.length < 1 || rawCategories.length > 20 ||
+          rawCategories.some((category) => !/^[a-z0-9][a-z0-9 -]*$/i.test(category))) {
+        showStatus("Enter 1-20 category names using letters, numbers, spaces, and hyphens.", true);
+        return;
+      }
+      const categories = [...new Set(rawCategories.map(categorySlug))];
+      if (categories.length !== rawCategories.length) {
+        showStatus("Category names must be unique after spaces are converted to hyphens.", true);
+        return;
+      }
+      let defaultCategory = settingsDefaultCategory?.value ?? categories[0];
+      if (!categories.includes(defaultCategory)) defaultCategory = categories[0];
+      const socialLinks = parseSocialLinks();
+      if (!socialLinks) {
+        showStatus("Check social links: use one `Name | https://address` entry per line (up to 8).", true);
+        return;
+      }
+
+      const newsletterUrl = String(settingField("newsletter_url").value).trim();
+      if (newsletterUrl) {
+        try {
+          const parsed = new URL(newsletterUrl);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("URL protocol");
+        } catch {
+          showStatus("Use a full subscription link starting with https:// or http://.", true);
+          return;
+        }
+      }
+
+      const values = {
+        id: 1,
+        site_name: String(settingField("site_name").value).trim(),
+        site_description: String(settingField("site_description").value).trim(),
+        homepage_eyebrow: String(settingField("homepage_eyebrow").value).trim(),
+        homepage_heading: String(settingField("homepage_heading").value).trim(),
+        homepage_intro: String(settingField("homepage_intro").value).trim(),
+        hero_stat_title: String(settingField("hero_stat_title").value).trim(),
+        hero_stat_text: String(settingField("hero_stat_text").value).trim(),
+        footer_tagline: String(settingField("footer_tagline").value).trim(),
+        categories,
+        default_category: defaultCategory,
+        default_district: String(settingField("default_district").value).trim(),
+        default_layout: settingField("default_layout").value,
+        default_action: settingField("default_action").value,
+        contact_email: String(settingField("contact_email").value).trim(),
+        newsletter_url: newsletterUrl,
+        social_links: socialLinks,
+        theme: settingField("theme").value,
+        updated_at: new Date().toISOString(),
+      };
+
+      const saveButton = document.querySelector<HTMLButtonElement>("#save-settings");
+      if (saveButton) saveButton.disabled = true;
+      showStatus("Saving blog settings…");
+      const { error } = await client.from("blog_settings").upsert(values, { onConflict: "id" });
+      if (saveButton) saveButton.disabled = false;
+      if (error) {
+        showStatus(`Settings could not be saved: ${error.message}`, true);
+        return;
+      }
+      await loadBlogSettings();
+      showStatus("Blog settings saved.");
+    }
+
+    async function loadStaffList() {
+      if (!client || !staffList) return;
+      staffList.textContent = "Loading staff…";
+      const { data, error } = await client.rpc("admin_list_editors");
+      if (error) {
+        staffList.textContent = "";
+        showStatus(`Staff list could not be loaded: ${error.message}. Run the complete current setup.sql in Supabase.`, true);
+        return;
+      }
+      staffList.replaceChildren();
+      const members = (data ?? []) as StaffMember[];
+      if (!members.length) {
+        staffList.textContent = "No editorial accounts found.";
+        return;
+      }
+      for (const member of members) {
+        const row = document.createElement("form");
+        row.className = "staff-member";
+        const identity = document.createElement("div");
+        identity.className = "staff-identity";
+        const email = document.createElement("strong");
+        email.textContent = member.email;
+        const name = document.createElement("input");
+        name.type = "text";
+        name.maxLength = 100;
+        name.value = member.display_name;
+        name.setAttribute("aria-label", `Display name for ${member.email}`);
+        const role = document.createElement("select");
+        role.setAttribute("aria-label", `Role for ${member.email}`);
+        for (const [value, label] of [["false", "Editor"], ["true", "Administrator"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          role.append(option);
+        }
+        role.value = String(member.is_admin);
+        identity.append(email, name);
+
+        const actions = document.createElement("div");
+        actions.className = "staff-member-actions";
+        const save = document.createElement("button");
+        save.className = "secondary-button";
+        save.type = "submit";
+        save.textContent = "Save";
+        const remove = document.createElement("button");
+        remove.className = "text-button danger-button";
+        remove.type = "button";
+        remove.textContent = "Remove";
+        actions.append(role, save, remove);
+        row.append(identity, actions);
+        row.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          save.disabled = true;
+          const { error: updateError } = await client.rpc("admin_update_editor", {
+            p_user_id: member.user_id,
+            p_display_name: name.value.trim(),
+            p_is_admin: role.value === "true",
+          });
+          save.disabled = false;
+          showStatus(updateError ? `Staff member could not be updated: ${updateError.message}` : "Staff member updated.", Boolean(updateError));
+          if (!updateError) await loadStaffList();
+        });
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Remove ${member.email} from the blog staff? Their Supabase account will not be deleted.`)) return;
+          remove.disabled = true;
+          const { error: removeError } = await client.rpc("admin_remove_editor", { p_user_id: member.user_id });
+          remove.disabled = false;
+          showStatus(removeError ? `Staff member could not be removed: ${removeError.message}` : "Staff member removed from the blog.", Boolean(removeError));
+          if (!removeError) await loadStaffList();
+        });
+        staffList.append(row);
+      }
+    }
+
+    function selectAdminView(view: "stories" | "settings") {
+      if (view === "settings" && !canManageAll) return;
+      if (storiesWorkspace) storiesWorkspace.hidden = view !== "stories";
+      if (settingsWorkspace) settingsWorkspace.hidden = view !== "settings";
+      document.querySelectorAll<HTMLButtonElement>("[data-admin-view]").forEach((button) => {
+        button.classList.toggle("is-active", button.dataset.adminView === view);
+      });
+      if (view === "settings") void loadStaffList();
+    }
+
     async function initialize() {
       if (!isSupabaseConfigured || !client) {
         showStatus("Staff publishing is not configured yet. Follow the Supabase setup steps in the README.", true);
@@ -447,14 +852,52 @@ import { sitePath } from "../../lib/site";
       }
 
       canManageAll = editor.is_admin;
+      if (settingsTab) settingsTab.hidden = !canManageAll;
       const editorName = document.querySelector<HTMLElement>("#editor-name");
       if (editorName) editorName.textContent = editor.display_name;
       if (workspace) workspace.hidden = false;
       showStatus("You have editorial access.");
+      await loadBlogSettings();
       await loadPosts();
     }
 
     form?.addEventListener("submit", (event) => event.preventDefault());
+    settingsForm?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void saveBlogSettings();
+    });
+    staffAddForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!client || !staffAddForm.reportValidity()) return;
+      const email = staffAddForm.elements.namedItem("email");
+      const displayName = staffAddForm.elements.namedItem("display_name");
+      const adminCheckbox = staffAddForm.elements.namedItem("is_admin");
+      if (!(email instanceof HTMLInputElement) || !(displayName instanceof HTMLInputElement) ||
+          !(adminCheckbox instanceof HTMLInputElement)) return;
+      const submit = staffAddForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      const { error } = await client.rpc("admin_add_editor", {
+        p_email: email.value.trim(),
+        p_display_name: displayName.value.trim(),
+        p_is_admin: adminCheckbox.checked,
+      });
+      if (submit) submit.disabled = false;
+      showStatus(error
+        ? `Staff member could not be added: ${error.message}`
+        : "Invited staff member added.",
+      Boolean(error));
+      if (!error) {
+        staffAddForm.reset();
+        await loadStaffList();
+      }
+    });
+    settingsCategoryArea?.addEventListener("input", refreshSettingsCategoryOptions);
+    document.querySelectorAll<HTMLButtonElement>("[data-admin-view]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const view = button.dataset.adminView;
+        if (view === "stories" || view === "settings") selectAdminView(view);
+      });
+    });
 
     async function saveStory(action: "draft" | "schedule" | "publish"): Promise<void> {
       if (!client || !activeUser || saving) return;
