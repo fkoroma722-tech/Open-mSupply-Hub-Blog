@@ -5,7 +5,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 <BaseLayout title="Story" description="A story from the Open mSupply Hub.">
   <main class="article shell">
     <p class="form-status" id="story-status" role="status" aria-live="polite">Loading story…</p>
-    <article id="published-story" hidden>
+    <article class="story-article" id="published-story" data-layout="photo-top" hidden>
       <span class="eyebrow" id="story-category"></span>
       <h1 id="story-title"></h1>
       <p class="article-deck" id="story-deck"></p>
@@ -17,6 +17,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
   <script>
     import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../../lib/supabase";
+    import { createStoryBody } from "../../lib/story-format";
 
     const status = document.querySelector<HTMLElement>("#story-status");
     const story = document.querySelector<HTMLElement>("#published-story");
@@ -35,7 +36,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
       const { data: post, error } = await client
         .from("posts")
-        .select("title,body,category,district,photo_path,created_at")
+        .select("title,body,category,district,photo_path,layout,created_at")
         .eq("id", id)
         .eq("published", true)
         .maybeSingle();
@@ -54,31 +55,37 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       const meta = document.querySelector<HTMLElement>("#story-meta");
       const body = document.querySelector<HTMLElement>("#story-body");
       const photo = document.querySelector<HTMLImageElement>("#story-photo");
+      const layout = ["photo-top", "photo-left", "photo-right", "text-only"].includes(post.layout)
+        ? post.layout
+        : "photo-top";
       if (title) title.textContent = post.title;
       if (category) category.textContent = post.category;
       if (deck) deck.textContent = post.body.slice(0, 180).trim();
       if (meta) meta.textContent = `${post.district} · ${new Date(post.created_at).toLocaleDateString()}`;
       if (body) {
-        body.replaceChildren(...post.body.split(/\n{2,}/).filter(Boolean).map((text: string) => {
-          const paragraph = document.createElement("p");
-          paragraph.textContent = text;
-          return paragraph;
-        }));
+        body.replaceChildren(createStoryBody(document, post.body));
       }
-      if (photo && post.photo_path) {
+      story?.setAttribute("data-layout", layout);
+      if (photo && post.photo_path && layout !== "text-only") {
         const { data: signedPhoto, error: photoError } = await client.storage
           .from(photoBucket)
           .createSignedUrl(post.photo_path, 3600);
         if (photoError) {
           if (status) {
             status.hidden = false;
-            status.textContent = "The story loaded, but its photo could not be displayed.";
+            status.textContent = `The story loaded, but its photo could not be displayed: ${photoError.message}`;
           }
           console.error("Could not load published story photo.", photoError);
         } else {
           photo.src = signedPhoto.signedUrl;
           photo.alt = post.title;
           photo.hidden = false;
+          photo.addEventListener("error", () => {
+            if (status) {
+              status.hidden = false;
+              status.textContent = "The story loaded, but the photo file could not be displayed.";
+            }
+          }, { once: true });
         }
       }
       if (status && status.textContent === "Loading story…") status.hidden = true;
