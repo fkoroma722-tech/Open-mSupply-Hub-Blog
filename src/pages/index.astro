@@ -57,6 +57,19 @@ const base = import.meta.env.BASE_URL;
       </div>
     </section>
 
+    <section class="featured" id="team-stories">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">From our teams</span>
+            <h2>Latest updates</h2>
+          </div>
+        </div>
+        <p class="form-status" id="community-status" role="status" aria-live="polite"></p>
+        <div class="story-grid" id="community-stories"></div>
+      </div>
+    </section>
+
     <section class="newsletter shell" id="newsletter">
       <div class="newsletter-inner">
         <div>
@@ -71,4 +84,86 @@ const base = import.meta.env.BASE_URL;
       </div>
     </section>
   </main>
+
+  <script>
+    import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
+
+    const container = document.querySelector<HTMLElement>("#community-stories");
+    const status = document.querySelector<HTMLElement>("#community-status");
+    const client = getSupabaseClient();
+
+    async function loadPublishedStories() {
+      if (!container) return;
+      if (!client || !isSupabaseConfigured) {
+        const section = document.querySelector<HTMLElement>("#team-stories");
+        if (section) section.hidden = true;
+        return;
+      }
+      const { data: posts, error } = await client
+        .from("posts")
+        .select("id,title,body,category,district,photo_path,created_at")
+        .eq("published", true)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) {
+        if (status) {
+          status.textContent = "The latest team stories could not be loaded.";
+          status.classList.add("is-error");
+        }
+        console.error("Could not load published stories.", error);
+        return;
+      }
+
+      container.replaceChildren();
+      const photoResults = await Promise.all((posts ?? []).map(async (post) => {
+        if (!post.photo_path) return { url: null, failed: false };
+        const { data, error: photoError } = await client.storage
+          .from(photoBucket)
+          .createSignedUrl(post.photo_path, 3600);
+        if (photoError) {
+          console.error("Could not load a published story photo.", photoError);
+          return { url: null, failed: true };
+        }
+        return { url: data.signedUrl, failed: false };
+      }));
+
+      for (const [index, post] of (posts ?? []).entries()) {
+        const href = new URL(`${import.meta.env.BASE_URL}blog/post/`, window.location.origin);
+        href.searchParams.set("id", post.id);
+
+        const card = document.createElement("a");
+        card.className = "story-card";
+        card.href = href.toString();
+        const art = document.createElement("div");
+        art.className = "story-art";
+        if (photoResults[index]?.url) {
+          const image = document.createElement("img");
+          image.src = photoResults[index].url;
+          image.alt = "";
+          art.append(image);
+        } else {
+          art.textContent = post.category.slice(0, 1).toUpperCase();
+        }
+        const content = document.createElement("div");
+        content.className = "story-body";
+        const meta = document.createElement("span");
+        meta.className = "story-meta";
+        meta.textContent = `${post.category} · ${post.district}`;
+        const title = document.createElement("h3");
+        title.textContent = post.title;
+        const excerpt = document.createElement("p");
+        excerpt.textContent = post.body.length > 150 ? `${post.body.slice(0, 147).trim()}…` : post.body;
+        content.append(meta, title, excerpt);
+        card.append(art, content);
+        container.append(card);
+      }
+      if (!posts?.length && status) status.textContent = "New team stories will appear here.";
+      else if (status && photoResults.some((result) => result.failed)) {
+        status.textContent = "Some story photos could not be loaded.";
+        status.classList.add("is-error");
+      } else if (status) status.textContent = "";
+    }
+
+    void loadPublishedStories();
+  </script>
 </BaseLayout>

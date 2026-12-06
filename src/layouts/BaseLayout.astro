@@ -34,6 +34,7 @@ const base = import.meta.env.BASE_URL;
           <a href={`${base}#stories`}>Stories</a>
           <a href={`${base}#about`}>About</a>
           <a class="button" href="mailto:hello@example.com">Get in touch</a>
+          <a class="button staff-login-link" href={`${base}admin/login/`}>Staff login</a>
         </div>
       </nav>
     </header>
@@ -42,6 +43,7 @@ const base = import.meta.env.BASE_URL;
       <div class="footer-inner shell">
         <span>© {new Date().getFullYear()} Open mSupply Hub</span>
         <span>Supply chain insight for stronger health systems</span>
+        <a href={`${base}admin/login/`}>Staff login</a>
       </div>
     </footer>
   </body>
