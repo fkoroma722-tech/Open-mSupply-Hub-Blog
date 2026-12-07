@@ -115,7 +115,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       }
       if (status && status.textContent === "Loading story…") status.hidden = true;
       if (story) story.hidden = false;
-      document.title = `${post.title} | ${document.body.dataset.siteName ?? "Open mSupply Hub"}`;
+      document.title = `${post.title} | ${document.body.dataset.currentSiteName ?? "Open mSupply Hub"}`;
     }
 
     void loadStory();
