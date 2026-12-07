@@ -36,16 +36,8 @@ const {
           <a class="button" id="contact-link" href="mailto:hello@example.com">Contact</a>
         </div>
         <div class="main-menu" id="main-menu-links" hidden></div>
-        <label class="language-control">Language
-          <select id="reader-language" aria-describedby="language-help">
-            <option value="en">English (original)</option>
-          </select>
-        </label>
       </nav>
     </header>
-    <p class="language-help shell" id="language-help" hidden>
-      Use your browser’s “Translate page” option and choose the selected language. Browser translation availability varies; Krio may not be offered by every browser.
-    </p>
     <slot />
     <footer class="site-footer" id="about">
       <div class="footer-inner shell">
@@ -66,6 +58,16 @@ const {
             <a id="footer-email" href="mailto:hello@example.com">hello@example.com</a>
           </div>
         </address>
+        <div class="footer-language">
+          <label class="language-control">Language
+            <select id="reader-language" aria-describedby="language-help">
+              <option value="en">English (original)</option>
+            </select>
+          </label>
+          <p class="language-help" id="language-help" hidden>
+            Use your browser’s “Translate page” option and choose the selected language. Browser translation availability varies; Krio may not be offered by every browser.
+          </p>
+        </div>
       </div>
     </footer>
     <script>

@@ -47,6 +47,13 @@ const mapDistricts = districtMap.districts.map((district) => ({
           <p class="hero-copy" data-setting-text="homepage_intro">
             Ideas and field stories from the people building more reliable, accessible health supply chains.
           </p>
+          <div class="hero-search" role="search">
+            <label for="story-search">Search stories</label>
+            <input id="story-search" type="search" placeholder="Search title, topic or district" />
+            <p class="search-results-status" id="story-search-status" role="status" aria-live="polite" hidden>
+              No stories match your search.
+            </p>
+          </div>
         </div>
         <div class="hero-stat">
           <strong data-setting-text="hero_stat_title">One hub.</strong>
@@ -65,24 +72,11 @@ const mapDistricts = districtMap.districts.map((district) => ({
           <a id="newsletter-link" href="#newsletter">Subscribe →</a>
         </div>
 
-        <form class="story-filters" id="story-filters" role="search">
-          <label>Search stories
-            <input id="story-search" type="search" placeholder="Search title, topic or district" />
-          </label>
-          <label>Topic
-            <select id="category-filter"><option value="">All topics</option></select>
-          </label>
-          <label>District
-            <select id="district-filter"><option value="">All districts</option></select>
-          </label>
-          <button type="reset" class="secondary-button">Clear filters</button>
-        </form>
-
         <div class="district-explorer" id="district-explorer">
-          <h3>Explore stories by district</h3>
-          <p class="muted">District colors show Open mSupply rollout status. Select a district to filter stories from that area.</p>
+          <h3>Open mSupply rollout by district</h3>
+          <p class="muted">District colors show where Open mSupply rollout is complete, ongoing, or yet to be completed.</p>
           <div class="district-map-wrap">
-            <svg class="district-map" viewBox={districtMap.viewBox} role="group" aria-label="Interactive map of Sierra Leone districts">
+            <svg class="district-map" viewBox={districtMap.viewBox} role="img" aria-label="Open mSupply rollout status across Sierra Leone districts">
               {mapDistricts.map(({ district, status }) => (
                 <path
                   d={district.path}
@@ -90,10 +84,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
                   data-map-district={district.name}
                   data-rollout-status={status}
                   data-rollout-label={rolloutLabels[status]}
-                  tabindex="0"
-                  role="button"
-                  aria-label={`${district.name}: ${rolloutLabels[status]}. Show stories from this district.`}
-                  aria-pressed="false"
+                  aria-label={`${district.name}: ${rolloutLabels[status]}`}
                 >
                   <title>{district.name}: {rolloutLabels[status]}</title>
                 </path>
@@ -106,7 +97,6 @@ const mapDistricts = districtMap.districts.map((district) => ({
             </ul>
             <p class="map-attribution">Boundaries: <a href="https://data.humdata.org/dataset/cod-ab-sle" target="_blank" rel="noopener noreferrer">UN OCHA / HDX Sierra Leone COD-AB v02</a> (reviewed 2026; source boundaries 2017), CC BY-IGO 3.0.</p>
           </div>
-          <div class="district-list" id="district-list" aria-label="Districts with published stories"></div>
         </div>
 
         <div class="story-grid" id="repository-stories">
@@ -153,7 +143,6 @@ const mapDistricts = districtMap.districts.map((district) => ({
         </div>
         <p class="form-status" id="community-status" role="status" aria-live="polite"></p>
         <div class="story-grid" id="community-stories"></div>
-        <p class="muted" id="stories-empty" hidden>No stories match your filters.</p>
       </div>
     </section>
 
@@ -210,7 +199,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
             <input name="email" type="email" maxlength="254" autocomplete="email" />
           </label>
           <label>Your feedback
-            <textarea name="message" rows="5" minlength="3" maxlength="3000" required></textarea>
+            <textarea name="message" rows="3" minlength="3" maxlength="3000" required></textarea>
           </label>
           <label class="feedback-honeypot" aria-hidden="true">Leave this field empty
             <input name="website" type="text" tabindex="-1" autocomplete="off" />
@@ -229,116 +218,35 @@ const mapDistricts = districtMap.districts.map((district) => ({
 
     const container = document.querySelector<HTMLElement>("#community-stories");
     const status = document.querySelector<HTMLElement>("#community-status");
-    const categoryFilter = document.querySelector<HTMLSelectElement>("#category-filter");
-    const districtFilter = document.querySelector<HTMLSelectElement>("#district-filter");
     const searchInput = document.querySelector<HTMLInputElement>("#story-search");
-    const districtList = document.querySelector<HTMLElement>("#district-list");
+    const searchStatus = document.querySelector<HTMLElement>("#story-search-status");
     const resourceList = document.querySelector<HTMLElement>("#resource-list");
     const resourceSection = document.querySelector<HTMLElement>("#resource-section");
     const resourceSearch = document.querySelector<HTMLInputElement>("#resource-search");
     const resourceEmpty = document.querySelector<HTMLElement>("#resource-empty");
     const feedbackForm = document.querySelector<HTMLFormElement>("#feedback-form");
     const feedbackStatus = document.querySelector<HTMLElement>("#feedback-status");
-    const storiesEmpty = document.querySelector<HTMLElement>("#stories-empty");
     const client = getSupabaseClient();
-
-    function normalizeDistrict(value: string): string {
-      return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
-    }
 
     function storyCards(): HTMLElement[] {
       return Array.from(document.querySelectorAll<HTMLElement>("[data-story-card]"));
     }
 
-    function updateFilters() {
+    function updateSearch() {
       const query = searchInput?.value.trim().toLocaleLowerCase() ?? "";
-      const category = categoryFilter?.value ?? "";
-      const district = districtFilter?.value ?? "";
-      for (const card of storyCards()) {
-        const text = card.textContent?.toLocaleLowerCase() ?? "";
-        const matches = (!query || text.includes(query)) &&
-          (!category || card.dataset.category === category) &&
-          (!district || normalizeDistrict(card.dataset.district ?? "") === normalizeDistrict(district));
-        card.hidden = !matches;
-      }
-      if (storiesEmpty) storiesEmpty.hidden = storyCards().some((card) => !card.hidden);
-      if (districtList) {
-        districtList.querySelectorAll<HTMLButtonElement>("[data-district-choice]").forEach((button) => {
-          button.setAttribute("aria-pressed", String(normalizeDistrict(button.dataset.districtChoice ?? "") === normalizeDistrict(district)));
-        });
-      }
-      document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
-        shape.setAttribute("aria-pressed", String(normalizeDistrict(shape.dataset.mapDistrict ?? "") === normalizeDistrict(district)));
-      });
-    }
-
-    function selectDistrict(value: string) {
-      if (!districtFilter) return;
-      const option = [...districtFilter.options].find((item) => normalizeDistrict(item.value) === normalizeDistrict(value));
-      const target = option?.value ?? value;
-      if (districtFilter.value && normalizeDistrict(districtFilter.value) === normalizeDistrict(target)) {
-        districtFilter.value = "";
-      } else {
-        if (!option) districtFilter.add(new Option(value, value));
-        districtFilter.value = target;
-      }
-      updateFilters();
-    }
-
-    function rebuildStoryFilters() {
       const cards = storyCards();
-      const categories = [...new Set(cards.map((card) => card.dataset.category?.trim()).filter((value): value is string => Boolean(value)))].sort();
-      const districts = [...new Set(cards.map((card) => card.dataset.district?.trim()).filter((value): value is string => Boolean(value)))].sort();
-      if (categoryFilter) {
-        const selected = categoryFilter.value;
-        categoryFilter.replaceChildren(new Option("All topics", ""));
-        for (const category of categories) categoryFilter.add(new Option(category, category));
-        if (categories.includes(selected)) categoryFilter.value = selected;
+      let visibleCount = 0;
+      for (const card of cards) {
+        const searchableText = `${card.textContent ?? ""} ${card.dataset.category ?? ""} ${card.dataset.district ?? ""}`.toLocaleLowerCase();
+        card.hidden = Boolean(query && !searchableText.includes(query));
+        if (!card.hidden) visibleCount++;
       }
-      if (districtFilter) {
-        const selected = districtFilter.value;
-        districtFilter.replaceChildren(new Option("All districts", ""));
-        for (const district of districts) districtFilter.add(new Option(district, district));
-        if (districts.includes(selected)) districtFilter.value = selected;
+      if (searchStatus) {
+        searchStatus.hidden = !query || visibleCount > 0;
       }
-      if (districtList) {
-        districtList.replaceChildren();
-        for (const district of districts) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "district-chip";
-          button.dataset.districtChoice = district;
-          button.textContent = `${district} (${cards.filter((card) => card.dataset.district === district).length})`;
-          button.setAttribute("aria-pressed", String(normalizeDistrict(districtFilter?.value ?? "") === normalizeDistrict(district)));
-          button.addEventListener("click", () => selectDistrict(district));
-          districtList.append(button);
-        }
-      }
-      document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
-        const district = shape.dataset.mapDistrict ?? "";
-        const count = cards.filter((card) => normalizeDistrict(card.dataset.district ?? "") === normalizeDistrict(district)).length;
-        const rollout = shape.dataset.rolloutLabel ?? "Rollout status unavailable";
-        shape.setAttribute("title", `${district}: ${rollout}; ${count} ${count === 1 ? "story" : "stories"}`);
-        shape.setAttribute("aria-label", `${district}: ${rollout}. Show ${count} ${count === 1 ? "story" : "stories"} from this district.`);
-      });
-      updateFilters();
     }
 
-    document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
-      shape.addEventListener("click", () => selectDistrict(shape.dataset.mapDistrict ?? ""));
-      shape.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          selectDistrict(shape.dataset.mapDistrict ?? "");
-        }
-      });
-    });
-    searchInput?.addEventListener("input", updateFilters);
-    categoryFilter?.addEventListener("change", updateFilters);
-    districtFilter?.addEventListener("change", updateFilters);
-    document.querySelector<HTMLFormElement>("#story-filters")?.addEventListener("reset", () => {
-      window.setTimeout(updateFilters, 0);
-    });
+    searchInput?.addEventListener("input", updateSearch);
 
     resourceSearch?.addEventListener("input", () => {
       const query = resourceSearch.value.trim().toLocaleLowerCase();
@@ -391,7 +299,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
       if (!client || !isSupabaseConfigured) {
         const section = document.querySelector<HTMLElement>("#team-stories");
         if (section) section.hidden = true;
-        rebuildStoryFilters();
+        updateSearch();
         return;
       }
       const { data: posts, error } = await client
@@ -409,7 +317,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
           status.classList.add("is-error");
         }
         console.error("Could not load published stories.", error);
-        rebuildStoryFilters();
+        updateSearch();
         return;
       }
 
@@ -500,7 +408,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
         if (!resourceList.childElementCount) resourceSection.hidden = true;
       }
 
-      rebuildStoryFilters();
+      updateSearch();
       if (!posts?.length && status) status.textContent = "New team stories will appear here.";
       else if (status && photoResults.some((result) => result.error)) {
         const firstPhotoError = photoResults.find((result) => result.error)?.error;
@@ -510,6 +418,6 @@ const mapDistricts = districtMap.districts.map((district) => ({
     }
 
     void loadPublishedStories();
-    rebuildStoryFilters();
+    updateSearch();
   </script>
 </BaseLayout>

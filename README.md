@@ -88,9 +88,9 @@ blog; invite the user in Supabase Authentication first. Removing someone from
 blog staff does not delete their Supabase account. Staff can also review and
 delete feedback submitted by readers.
 
-The public page includes story search and topic/district filters, an interactive
-Sierra Leone district map, a resource library for reports attached to published
-stories, and a feedback form. The 16-district map shows Open mSupply rollout
+The public page includes story search, a Sierra Leone district rollout map,
+a resource library for reports attached to published stories, and a feedback form.
+The 16-district map shows Open mSupply rollout
 status: green for complete, amber for ongoing, and red for yet to be completed.
 Statuses are maintained in `src/pages/index.astro`. District boundaries are
 from [UN OCHA / HDX Sierra Leone COD-AB v02](https://data.humdata.org/dataset/cod-ab-sle)
