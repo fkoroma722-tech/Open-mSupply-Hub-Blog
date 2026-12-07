@@ -71,6 +71,17 @@ create table if not exists public.blog_settings (
     check (default_action in ('draft','publish')),
   contact_email text not null default 'hello@example.com',
   newsletter_url text not null default '',
+  office_address text not null default '',
+  contact_phone text not null default '',
+  dps_url text not null default '',
+  nmsa_url text not null default '',
+  about_url text not null default '#about',
+  strategy_button_label text not null default 'Strategy 2030',
+  strategy_title text not null default 'Strategy 2030',
+  strategy_body text not null default '',
+  impact_metrics jsonb not null default '[]'::jsonb
+    check (jsonb_typeof(impact_metrics) = 'array'),
+  reader_languages text[] not null default array['en','kri','fr','zh-CN','es'],
   social_links jsonb not null default '[]'::jsonb
     check (jsonb_typeof(social_links) = 'array'),
   theme text not null default 'forest'
@@ -80,8 +91,27 @@ create table if not exists public.blog_settings (
   check (default_category = any(categories))
 );
 
+alter table public.blog_settings add column if not exists office_address text not null default '';
+alter table public.blog_settings add column if not exists contact_phone text not null default '';
+alter table public.blog_settings add column if not exists dps_url text not null default '';
+alter table public.blog_settings add column if not exists nmsa_url text not null default '';
+alter table public.blog_settings add column if not exists about_url text not null default '#about';
+alter table public.blog_settings add column if not exists strategy_button_label text not null default 'Strategy 2030';
+alter table public.blog_settings add column if not exists strategy_title text not null default 'Strategy 2030';
+alter table public.blog_settings add column if not exists strategy_body text not null default '';
+alter table public.blog_settings add column if not exists impact_metrics jsonb not null default '[]'::jsonb;
+alter table public.blog_settings add column if not exists reader_languages text[] not null default array['en','kri','fr','zh-CN','es'];
+
 insert into public.blog_settings (id) values (1)
 on conflict (id) do nothing;
+
+create table if not exists public.reader_feedback (
+  id uuid primary key default gen_random_uuid(),
+  name text,
+  email text,
+  message text not null check (char_length(trim(message)) between 3 and 3000),
+  created_at timestamptz not null default now()
+);
 
 create index if not exists posts_created_at_idx on public.posts (created_at desc);
 
@@ -136,12 +166,17 @@ for each row execute function public.posts_stamp();
 alter table public.posts enable row level security;
 alter table public.editors enable row level security;
 alter table public.blog_settings enable row level security;
+alter table public.reader_feedback enable row level security;
 
 grant select, insert, update, delete on public.posts to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant select on public.editors to authenticated;
 grant select on public.blog_settings to anon, authenticated;
 grant insert, update on public.blog_settings to authenticated;
+revoke insert on public.reader_feedback from anon, authenticated;
+grant insert (name, email, message) on public.reader_feedback to anon, authenticated;
+grant select on public.reader_feedback to authenticated;
+grant delete on public.reader_feedback to authenticated;
 
 drop policy if exists "Public can read blog settings" on public.blog_settings;
 create policy "Public can read blog settings" on public.blog_settings
@@ -156,6 +191,23 @@ create policy "Admins can update blog settings" on public.blog_settings
   for update to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+drop policy if exists "Readers can submit feedback" on public.reader_feedback;
+create policy "Readers can submit feedback" on public.reader_feedback
+  for insert to anon, authenticated
+  with check (
+    char_length(trim(message)) between 3 and 3000
+    and (email is null or char_length(email) <= 254)
+    and (name is null or char_length(name) <= 100)
+  );
+
+drop policy if exists "Editors can read reader feedback" on public.reader_feedback;
+create policy "Editors can read reader feedback" on public.reader_feedback
+  for select to authenticated using (public.is_editor());
+
+drop policy if exists "Editors can delete reader feedback" on public.reader_feedback;
+create policy "Editors can delete reader feedback" on public.reader_feedback
+  for delete to authenticated using (public.is_editor());
 
 drop policy if exists "Public can read posts" on public.posts;
 drop policy if exists "Public can read published posts" on public.posts;

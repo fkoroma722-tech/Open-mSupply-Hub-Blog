@@ -32,29 +32,72 @@ const {
         </a>
         <div class="nav-links">
           <a href={sitePath("#stories")}>Stories</a>
-          <a href={sitePath("#about")}>About</a>
-          <a class="button" id="contact-link" href="mailto:hello@example.com">Get in touch</a>
+          <button class="menu-toggle" id="main-menu-toggle" type="button" aria-expanded="false" aria-controls="main-menu-links">Menu</button>
+          <a class="button" id="contact-link" href="mailto:hello@example.com">Contact</a>
         </div>
+        <div class="main-menu" id="main-menu-links" hidden></div>
+        <label class="language-control">Language
+          <select id="reader-language" aria-describedby="language-help">
+            <option value="en">English (original)</option>
+          </select>
+        </label>
       </nav>
     </header>
+    <p class="language-help shell" id="language-help" hidden>
+      Use your browser’s “Translate page” option and choose the selected language. Browser translation availability varies; Krio may not be offered by every browser.
+    </p>
     <slot />
-    <footer class="site-footer">
+    <footer class="site-footer" id="about">
       <div class="footer-inner shell">
         <span>© {new Date().getFullYear()} <span data-site-name>Open mSupply Hub</span></span>
         <span data-setting-text="footer_tagline">Supply chain insight for stronger health systems</span>
         <nav class="social-links" id="social-links" aria-label="Social links"></nav>
+        <address class="contact-details">
+          <div class="contact-item" id="office-address-row" hidden>
+            <strong>Office</strong>
+            <span id="office-address"></span>
+          </div>
+          <div class="contact-item" id="contact-phone-row" hidden>
+            <strong>Phone</strong>
+            <a id="contact-phone" href="tel:"></a>
+          </div>
+          <div class="contact-item">
+            <strong>Email</strong>
+            <a id="footer-email" href="mailto:hello@example.com">hello@example.com</a>
+          </div>
+        </address>
       </div>
     </footer>
     <script>
       import { getSupabaseClient, isSupabaseConfigured } from "../lib/supabase";
-      import { applyBlogSettings, fetchBlogSettings } from "../lib/blog-settings";
+      import { applyBlogSettings, defaultBlogSettings, fetchBlogSettings } from "../lib/blog-settings";
 
+      applyBlogSettings(defaultBlogSettings);
       const client = getSupabaseClient();
       if (client && isSupabaseConfigured) {
         void fetchBlogSettings(client)
           .then(applyBlogSettings)
           .catch((error: unknown) => console.error("Could not load blog settings.", error));
       }
+
+      const menuToggle = document.querySelector<HTMLButtonElement>("#main-menu-toggle");
+      const menu = document.querySelector<HTMLElement>("#main-menu-links");
+      menuToggle?.addEventListener("click", () => {
+        if (!menu) return;
+        menu.hidden = !menu.hidden;
+        menuToggle.setAttribute("aria-expanded", String(!menu.hidden));
+      });
+
+      const languageSelect = document.querySelector<HTMLSelectElement>("#reader-language");
+      const languageHelp = document.querySelector<HTMLElement>("#language-help");
+      languageSelect?.addEventListener("change", () => {
+        if (!languageHelp) return;
+        languageHelp.hidden = languageSelect.value === "en";
+        if (languageSelect.value !== "en") {
+          const languageName = languageSelect.selectedOptions[0]?.textContent ?? languageSelect.value;
+          languageHelp.textContent = `To read in ${languageName}, use your browser’s “Translate page” option and choose that language. Browser translation availability varies; Krio may not be offered by every browser.`;
+        }
+      });
     </script>
   </body>
 </html>
