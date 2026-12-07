@@ -105,7 +105,7 @@ export function applyBlogSettings(settings: BlogSettings): void {
 
   const title = document.querySelector("title");
   if (title) title.textContent = `${title.dataset.pageTitle ?? "Insights"} | ${settings.site_name}`;
-  document.body.dataset.siteName = settings.site_name;
+  document.body.dataset.currentSiteName = settings.site_name;
   const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
   if (description) description.content = settings.site_description;
   document.body.dataset.theme = settings.theme;
