@@ -58,10 +58,12 @@ do not use a `service_role` or secret key.
   are not credentials; never put the `service_role` key in Variables or
   Secrets.
 
-Once deployed, select **Staff login** in the site navigation or footer. Sign
-in with the invited account. Use **Forgot your password?** if you need to set
+Once deployed, staff can open the admin page directly at
+`https://fkoroma722-tech.github.io/Open-mSupply-Hub-Blog/admin/` and sign in
+with their invited account. Use **Forgot your password?** if you need to set
 or reset its password; Supabase email delivery and the redirect URLs above
-must be configured for invitation and password-reset links to work.
+must be configured for invitation and password-reset links to work. The
+public blog no longer displays an admin or staff-login link.
 
 In the Story desk, write a post, choose a category and district, optionally
 select a photo, then publish it or save it as a draft. Published stories and
