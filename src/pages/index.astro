@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { sitePath } from "../lib/site";
+import districtMap from "../data/sierra-leone-districts.json";
 
 const modules = import.meta.glob("../content/blog/*.md", { eager: true });
 const stories = Object.values(modules)
@@ -9,6 +10,28 @@ const stories = Object.values(modules)
 
 const labels = ["01", "02", "03"];
 const base = sitePath();
+const completedDistricts = new Set([
+  "Western Area Rural",
+  "Tonkolili",
+  "Falaba",
+  "Bonthe",
+  "Pujehun",
+  "Port Loko",
+]);
+const ongoingDistricts = new Set(["Bo", "Moyamba"]);
+const rolloutLabels = {
+  complete: "Rollout complete",
+  ongoing: "Rollout ongoing",
+  pending: "Yet to be completed",
+} as const;
+const mapDistricts = districtMap.districts.map((district) => ({
+  district,
+  status: completedDistricts.has(district.name)
+    ? "complete"
+    : ongoingDistricts.has(district.name)
+      ? "ongoing"
+      : "pending",
+}));
 ---
 
 <BaseLayout
@@ -42,9 +65,59 @@ const base = sitePath();
           <a id="newsletter-link" href="#newsletter">Subscribe →</a>
         </div>
 
-        <div class="story-grid">
+        <form class="story-filters" id="story-filters" role="search">
+          <label>Search stories
+            <input id="story-search" type="search" placeholder="Search title, topic or district" />
+          </label>
+          <label>Topic
+            <select id="category-filter"><option value="">All topics</option></select>
+          </label>
+          <label>District
+            <select id="district-filter"><option value="">All districts</option></select>
+          </label>
+          <button type="reset" class="secondary-button">Clear filters</button>
+        </form>
+
+        <div class="district-explorer" id="district-explorer">
+          <h3>Explore stories by district</h3>
+          <p class="muted">District colors show Open mSupply rollout status. Select a district to filter stories from that area.</p>
+          <div class="district-map-wrap">
+            <svg class="district-map" viewBox={districtMap.viewBox} role="group" aria-label="Interactive map of Sierra Leone districts">
+              {mapDistricts.map(({ district, status }) => (
+                <path
+                  d={district.path}
+                  class="district-map-shape"
+                  data-map-district={district.name}
+                  data-rollout-status={status}
+                  data-rollout-label={rolloutLabels[status]}
+                  tabindex="0"
+                  role="button"
+                  aria-label={`${district.name}: ${rolloutLabels[status]}. Show stories from this district.`}
+                  aria-pressed="false"
+                >
+                  <title>{district.name}: {rolloutLabels[status]}</title>
+                </path>
+              ))}
+            </svg>
+            <ul class="district-map-legend" aria-label="Open mSupply rollout status">
+              <li><span class="rollout-swatch rollout-complete"></span>Rollout complete</li>
+              <li><span class="rollout-swatch rollout-ongoing"></span>Rollout ongoing</li>
+              <li><span class="rollout-swatch rollout-pending"></span>Yet to be completed</li>
+            </ul>
+            <p class="map-attribution">Boundaries: <a href="https://data.humdata.org/dataset/cod-ab-sle" target="_blank" rel="noopener noreferrer">UN OCHA / HDX Sierra Leone COD-AB v02</a> (reviewed 2026; source boundaries 2017), CC BY-IGO 3.0.</p>
+          </div>
+          <div class="district-list" id="district-list" aria-label="Districts with published stories"></div>
+        </div>
+
+        <div class="story-grid" id="repository-stories">
           {stories.map((story, index) => (
-            <a class="story-card" href={`${base}blog/${story.slug}/`}>
+            <a
+              class="story-card"
+              data-story-card
+              data-category={story.category}
+              data-district={story.district ?? "National"}
+              href={`${base}blog/${story.slug}/`}
+            >
               <div class="story-art" aria-hidden="true">{labels[index] ?? "Story"}</div>
               <div class="story-body">
                 <span class="story-meta">{story.category} · {story.readTime}</span>
@@ -54,6 +127,19 @@ const base = sitePath();
             </a>
           ))}
         </div>
+      </div>
+    </section>
+
+    <section class="featured impact-section" id="impact-section" hidden>
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Our work in numbers</span>
+            <h2>Impact snapshots</h2>
+          </div>
+        </div>
+        <div class="impact-grid" id="impact-metrics"></div>
+        <p class="muted">Each figure includes its reporting period and source. Figures are entered by the editorial team.</p>
       </div>
     </section>
 
@@ -67,6 +153,31 @@ const base = sitePath();
         </div>
         <p class="form-status" id="community-status" role="status" aria-live="polite"></p>
         <div class="story-grid" id="community-stories"></div>
+        <p class="muted" id="stories-empty" hidden>No stories match your filters.</p>
+      </div>
+    </section>
+
+    <section class="featured resource-section" id="resource-section" hidden>
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Reports and tools</span>
+            <h2>Resource library</h2>
+          </div>
+          <label class="resource-search">Find a resource
+            <input id="resource-search" type="search" placeholder="Search reports and tools" />
+          </label>
+        </div>
+        <div class="resource-grid" id="resource-list"></div>
+        <p class="muted" id="resource-empty" hidden>No resources match that search.</p>
+      </div>
+    </section>
+
+    <section class="strategy-section shell" id="strategy-section">
+      <button class="button" type="button" id="strategy-toggle" aria-expanded="false" aria-controls="strategy-panel" hidden>Strategy 2030</button>
+      <div class="strategy-panel" id="strategy-panel" hidden>
+        <h2 id="strategy-title">Strategy 2030</h2>
+        <p id="strategy-content"></p>
       </div>
     </section>
 
@@ -83,27 +194,209 @@ const base = sitePath();
         </form>
       </div>
     </section>
+
+    <section class="featured feedback-section" id="reader-feedback">
+      <div class="shell feedback-shell">
+        <div>
+          <span class="eyebrow">Help us improve</span>
+          <h2>Share your feedback</h2>
+          <p class="muted">Tell us what was useful or what you would like us to cover next.</p>
+        </div>
+        <form id="feedback-form" class="feedback-form">
+          <label>Your name (optional)
+            <input name="name" type="text" maxlength="100" autocomplete="name" />
+          </label>
+          <label>Email (optional)
+            <input name="email" type="email" maxlength="254" autocomplete="email" />
+          </label>
+          <label>Your feedback
+            <textarea name="message" rows="5" minlength="3" maxlength="3000" required></textarea>
+          </label>
+          <label class="feedback-honeypot" aria-hidden="true">Leave this field empty
+            <input name="website" type="text" tabindex="-1" autocomplete="off" />
+          </label>
+          <button class="button" type="submit">Send feedback</button>
+          <p class="form-status" id="feedback-status" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
   </main>
 
   <script>
-    import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
+    import { documentBucket, getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
     import { sitePath } from "../lib/site";
     import { createStoryExcerpt } from "../lib/story-format";
 
     const container = document.querySelector<HTMLElement>("#community-stories");
     const status = document.querySelector<HTMLElement>("#community-status");
+    const categoryFilter = document.querySelector<HTMLSelectElement>("#category-filter");
+    const districtFilter = document.querySelector<HTMLSelectElement>("#district-filter");
+    const searchInput = document.querySelector<HTMLInputElement>("#story-search");
+    const districtList = document.querySelector<HTMLElement>("#district-list");
+    const resourceList = document.querySelector<HTMLElement>("#resource-list");
+    const resourceSection = document.querySelector<HTMLElement>("#resource-section");
+    const resourceSearch = document.querySelector<HTMLInputElement>("#resource-search");
+    const resourceEmpty = document.querySelector<HTMLElement>("#resource-empty");
+    const feedbackForm = document.querySelector<HTMLFormElement>("#feedback-form");
+    const feedbackStatus = document.querySelector<HTMLElement>("#feedback-status");
+    const storiesEmpty = document.querySelector<HTMLElement>("#stories-empty");
     const client = getSupabaseClient();
+
+    function normalizeDistrict(value: string): string {
+      return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+    }
+
+    function storyCards(): HTMLElement[] {
+      return Array.from(document.querySelectorAll<HTMLElement>("[data-story-card]"));
+    }
+
+    function updateFilters() {
+      const query = searchInput?.value.trim().toLocaleLowerCase() ?? "";
+      const category = categoryFilter?.value ?? "";
+      const district = districtFilter?.value ?? "";
+      for (const card of storyCards()) {
+        const text = card.textContent?.toLocaleLowerCase() ?? "";
+        const matches = (!query || text.includes(query)) &&
+          (!category || card.dataset.category === category) &&
+          (!district || normalizeDistrict(card.dataset.district ?? "") === normalizeDistrict(district));
+        card.hidden = !matches;
+      }
+      if (storiesEmpty) storiesEmpty.hidden = storyCards().some((card) => !card.hidden);
+      if (districtList) {
+        districtList.querySelectorAll<HTMLButtonElement>("[data-district-choice]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(normalizeDistrict(button.dataset.districtChoice ?? "") === normalizeDistrict(district)));
+        });
+      }
+      document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
+        shape.setAttribute("aria-pressed", String(normalizeDistrict(shape.dataset.mapDistrict ?? "") === normalizeDistrict(district)));
+      });
+    }
+
+    function selectDistrict(value: string) {
+      if (!districtFilter) return;
+      const option = [...districtFilter.options].find((item) => normalizeDistrict(item.value) === normalizeDistrict(value));
+      const target = option?.value ?? value;
+      if (districtFilter.value && normalizeDistrict(districtFilter.value) === normalizeDistrict(target)) {
+        districtFilter.value = "";
+      } else {
+        if (!option) districtFilter.add(new Option(value, value));
+        districtFilter.value = target;
+      }
+      updateFilters();
+    }
+
+    function rebuildStoryFilters() {
+      const cards = storyCards();
+      const categories = [...new Set(cards.map((card) => card.dataset.category?.trim()).filter((value): value is string => Boolean(value)))].sort();
+      const districts = [...new Set(cards.map((card) => card.dataset.district?.trim()).filter((value): value is string => Boolean(value)))].sort();
+      if (categoryFilter) {
+        const selected = categoryFilter.value;
+        categoryFilter.replaceChildren(new Option("All topics", ""));
+        for (const category of categories) categoryFilter.add(new Option(category, category));
+        if (categories.includes(selected)) categoryFilter.value = selected;
+      }
+      if (districtFilter) {
+        const selected = districtFilter.value;
+        districtFilter.replaceChildren(new Option("All districts", ""));
+        for (const district of districts) districtFilter.add(new Option(district, district));
+        if (districts.includes(selected)) districtFilter.value = selected;
+      }
+      if (districtList) {
+        districtList.replaceChildren();
+        for (const district of districts) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "district-chip";
+          button.dataset.districtChoice = district;
+          button.textContent = `${district} (${cards.filter((card) => card.dataset.district === district).length})`;
+          button.setAttribute("aria-pressed", String(normalizeDistrict(districtFilter?.value ?? "") === normalizeDistrict(district)));
+          button.addEventListener("click", () => selectDistrict(district));
+          districtList.append(button);
+        }
+      }
+      document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
+        const district = shape.dataset.mapDistrict ?? "";
+        const count = cards.filter((card) => normalizeDistrict(card.dataset.district ?? "") === normalizeDistrict(district)).length;
+        const rollout = shape.dataset.rolloutLabel ?? "Rollout status unavailable";
+        shape.setAttribute("title", `${district}: ${rollout}; ${count} ${count === 1 ? "story" : "stories"}`);
+        shape.setAttribute("aria-label", `${district}: ${rollout}. Show ${count} ${count === 1 ? "story" : "stories"} from this district.`);
+      });
+      updateFilters();
+    }
+
+    document.querySelectorAll<SVGPathElement>("[data-map-district]").forEach((shape) => {
+      shape.addEventListener("click", () => selectDistrict(shape.dataset.mapDistrict ?? ""));
+      shape.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectDistrict(shape.dataset.mapDistrict ?? "");
+        }
+      });
+    });
+    searchInput?.addEventListener("input", updateFilters);
+    categoryFilter?.addEventListener("change", updateFilters);
+    districtFilter?.addEventListener("change", updateFilters);
+    document.querySelector<HTMLFormElement>("#story-filters")?.addEventListener("reset", () => {
+      window.setTimeout(updateFilters, 0);
+    });
+
+    resourceSearch?.addEventListener("input", () => {
+      const query = resourceSearch.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      resourceList?.querySelectorAll<HTMLElement>("[data-resource-card]").forEach((resource) => {
+        const matches = !query || (resource.textContent?.toLocaleLowerCase().includes(query) ?? false);
+        resource.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      if (resourceEmpty) resourceEmpty.hidden = visible > 0;
+    });
+
+    feedbackForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!client || !isSupabaseConfigured || !feedbackStatus) {
+        if (feedbackStatus) feedbackStatus.textContent = "Feedback is temporarily unavailable.";
+        return;
+      }
+      const values = new FormData(feedbackForm);
+      if (String(values.get("website") ?? "").trim()) {
+        feedbackForm.reset();
+        if (feedbackStatus) feedbackStatus.textContent = "Thank you for your feedback.";
+        return;
+      }
+      const submit = feedbackForm.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      const { error } = await client.from("reader_feedback").insert({
+        name: String(values.get("name") ?? "").trim() || null,
+        email: String(values.get("email") ?? "").trim() || null,
+        message: String(values.get("message") ?? "").trim(),
+      });
+      if (submit) submit.disabled = false;
+      feedbackStatus.textContent = error
+        ? `Feedback could not be sent: ${error.message}. Please email the contact address instead.`
+        : "Thank you. Your feedback has been sent to the editorial team.";
+      feedbackStatus.classList.toggle("is-error", Boolean(error));
+      if (!error) feedbackForm.reset();
+    });
+
+    const strategyToggle = document.querySelector<HTMLButtonElement>("#strategy-toggle");
+    const strategyPanel = document.querySelector<HTMLElement>("#strategy-panel");
+    strategyToggle?.addEventListener("click", () => {
+      if (!strategyPanel) return;
+      strategyPanel.hidden = !strategyPanel.hidden;
+      strategyToggle.setAttribute("aria-expanded", String(!strategyPanel.hidden));
+    });
 
     async function loadPublishedStories() {
       if (!container) return;
       if (!client || !isSupabaseConfigured) {
         const section = document.querySelector<HTMLElement>("#team-stories");
         if (section) section.hidden = true;
+        rebuildStoryFilters();
         return;
       }
       const { data: posts, error } = await client
         .from("posts")
-        .select("id,title,body,category,district,photo_path,created_at")
+        .select("id,title,body,category,district,photo_path,document_path,document_name,created_at")
         .eq("published", true)
         .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .order("created_at", { ascending: false })
@@ -116,6 +409,7 @@ const base = sitePath();
           status.classList.add("is-error");
         }
         console.error("Could not load published stories.", error);
+        rebuildStoryFilters();
         return;
       }
 
@@ -139,6 +433,9 @@ const base = sitePath();
         const card = document.createElement("a");
         card.className = "story-card";
         card.href = href.toString();
+        card.dataset.storyCard = "";
+        card.dataset.category = post.category;
+        card.dataset.district = post.district;
         const art = document.createElement("div");
         art.className = "story-art";
         if (photoResults[index]?.url) {
@@ -169,6 +466,41 @@ const base = sitePath();
         card.append(art, content);
         container.append(card);
       }
+
+      const postsWithDocuments = (posts ?? []).filter((post) => post.document_path && post.document_name);
+      if (resourceList && resourceSection && postsWithDocuments.length) {
+        resourceList.replaceChildren();
+        resourceSection.hidden = false;
+        const resourceResults = await Promise.all(postsWithDocuments.map(async (post) => {
+          const { data, error: documentError } = await client.storage
+            .from(documentBucket)
+            .createSignedUrl(post.document_path, 3600, { download: post.document_name });
+          return { post, url: data?.signedUrl ?? null, error: documentError?.message ?? null };
+        }));
+        for (const result of resourceResults) {
+          if (!result.url) {
+            console.error("Could not create public resource link.", result.error);
+            continue;
+          }
+          const item = document.createElement("article");
+          item.className = "resource-card";
+          item.dataset.resourceCard = "";
+          const title = document.createElement("h3");
+          title.textContent = result.post.document_name;
+          const meta = document.createElement("p");
+          meta.textContent = `${result.post.category} · ${result.post.district} · ${result.post.title}`;
+          const link = document.createElement("a");
+          link.href = result.url;
+          link.textContent = "Download resource";
+          link.setAttribute("download", result.post.document_name);
+          item.append(title, meta, link);
+          resourceList.append(item);
+        }
+        if (resourceEmpty) resourceEmpty.hidden = resourceList.childElementCount > 0;
+        if (!resourceList.childElementCount) resourceSection.hidden = true;
+      }
+
+      rebuildStoryFilters();
       if (!posts?.length && status) status.textContent = "New team stories will appear here.";
       else if (status && photoResults.some((result) => result.error)) {
         const firstPhotoError = photoResults.find((result) => result.error)?.error;
@@ -178,5 +510,6 @@ const base = sitePath();
     }
 
     void loadPublishedStories();
+    rebuildStoryFilters();
   </script>
 </BaseLayout>

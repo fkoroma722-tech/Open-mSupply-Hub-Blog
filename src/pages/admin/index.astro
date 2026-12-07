@@ -201,12 +201,62 @@ import { sitePath } from "../../lib/site";
               <label>Contact email
                 <input type="email" name="contact_email" maxlength="254" required />
               </label>
+              <label>Contact phone number
+                <input type="tel" name="contact_phone" maxlength="40" placeholder="+232 ..." />
+              </label>
+              <label>Office address
+                <textarea name="office_address" rows="3" maxlength="500" placeholder="Office address shown in the public footer"></textarea>
+              </label>
               <label>Subscription page URL (optional)
                 <input type="url" name="newsletter_url" maxlength="500" placeholder="https://example.com/subscribe" />
               </label>
               <label>Social links (one per line: Name | https://address)
                 <textarea id="settings-social-links" rows="4" placeholder="Facebook | https://facebook.com/example"></textarea>
               </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Public menu destinations</legend>
+              <p class="muted">DPS, NMSA, and About us appear in the public Menu. Use a full https:// address or an on-page anchor such as #about.</p>
+              <label>DPS website
+                <input type="text" name="dps_url" maxlength="500" placeholder="https://..." />
+              </label>
+              <label>NMSA website
+                <input type="text" name="nmsa_url" maxlength="500" placeholder="https://..." />
+              </label>
+              <label>About us destination
+                <input type="text" name="about_url" maxlength="500" placeholder="#about or https://..." />
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Strategy 2030</legend>
+              <label>Button label
+                <input type="text" name="strategy_button_label" maxlength="100" required />
+              </label>
+              <label>Section heading
+                <input type="text" name="strategy_title" maxlength="100" value="Strategy 2030" required />
+              </label>
+              <label>Strategy text (leave empty to hide the public button)
+                <textarea name="strategy_body" rows="7" maxlength="10000"></textarea>
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Impact snapshots</legend>
+              <p class="muted">One indicator per line: Label | value | unit | reporting period | source. Only enter verified figures.</p>
+              <label>Sourced indicators
+                <textarea id="settings-impact-metrics" rows="6" placeholder="Facilities supported | 120 | facilities | 2026 | Quarterly programme report"></textarea>
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Reader languages</legend>
+              <p class="muted">The site uses your readers' browser translation feature; translation availability and quality vary. Use one language code per line.</p>
+              <label>Language codes
+                <textarea id="settings-reader-languages" rows="5" required></textarea>
+              </label>
+              <span class="muted">Common codes: en (English), kri (Krio), fr (French), zh-CN (Mandarin Chinese), es (Spanish), pt (Portuguese), ar (Arabic), de (German).</span>
             </fieldset>
 
             <fieldset>
@@ -239,6 +289,12 @@ import { sitePath } from "../../lib/site";
               <button class="secondary-button" type="submit">Add invited staff member</button>
             </form>
             <div id="staff-list" class="staff-list" aria-live="polite"></div>
+          </section>
+
+          <section class="staff-settings">
+            <h2>Reader feedback</h2>
+            <p class="muted">Feedback is visible only to signed-in editorial staff.</p>
+            <div id="feedback-inbox" class="feedback-inbox" aria-live="polite"></div>
           </section>
         </section>
       </div>
@@ -289,7 +345,10 @@ import { sitePath } from "../../lib/site";
     const staffList = document.querySelector<HTMLElement>("#staff-list");
     const settingsCategoryArea = document.querySelector<HTMLTextAreaElement>("#settings-categories");
     const settingsSocialArea = document.querySelector<HTMLTextAreaElement>("#settings-social-links");
+    const settingsImpactArea = document.querySelector<HTMLTextAreaElement>("#settings-impact-metrics");
+    const settingsLanguagesArea = document.querySelector<HTMLTextAreaElement>("#settings-reader-languages");
     const settingsDefaultCategory = document.querySelector<HTMLSelectElement>("#settings-default-category");
+    const feedbackInbox = document.querySelector<HTMLElement>("#feedback-inbox");
     const editFields = document.querySelector<HTMLElement>("#story-edit-fields");
     const previewPanel = document.querySelector<HTMLElement>("#story-preview-panel");
     const previewButton = document.querySelector<HTMLButtonElement>("#preview-story");
@@ -390,7 +449,8 @@ import { sitePath } from "../../lib/site";
         "site_name", "site_description", "homepage_eyebrow", "homepage_heading",
         "homepage_intro", "hero_stat_title", "hero_stat_text", "footer_tagline",
         "default_district", "default_layout", "default_action", "contact_email",
-        "newsletter_url", "theme",
+        "contact_phone", "office_address", "newsletter_url", "dps_url", "nmsa_url",
+        "about_url", "strategy_button_label", "strategy_title", "strategy_body", "theme",
       ]) {
         settingField(name).value = String(blogSettings[name as keyof BlogSettings] ?? "");
       }
@@ -405,6 +465,12 @@ import { sitePath } from "../../lib/site";
           .map(({ label, url }) => `${label} | ${url}`)
           .join("\n");
       }
+      if (settingsImpactArea) {
+        settingsImpactArea.value = blogSettings.impact_metrics
+          .map(({ label, value, unit, period, source }) => [label, value, unit, period, source].join(" | "))
+          .join("\n");
+      }
+      if (settingsLanguagesArea) settingsLanguagesArea.value = blogSettings.reader_languages.join("\n");
     }
 
     function refreshSettingsCategoryOptions() {
@@ -682,6 +748,38 @@ import { sitePath } from "../../lib/site";
       return links.length <= 8 ? links : null;
     }
 
+    function parseImpactMetrics(): BlogSettings["impact_metrics"] | null {
+      if (!settingsImpactArea) return [];
+      const entries = settingsImpactArea.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (entries.length > 8) return null;
+      const metrics = [];
+      for (const entry of entries) {
+        const parts = entry.split("|").map((part) => part.trim());
+        if (parts.length !== 5 || parts.some((part) => !part) ||
+            parts.some((part) => part.length > 120)) return null;
+        metrics.push({
+          label: parts[0],
+          value: parts[1],
+          unit: parts[2],
+          period: parts[3],
+          source: parts[4],
+        });
+      }
+      return metrics;
+    }
+
+    function parseMenuDestination(value: string, allowAnchor: boolean): string | null {
+      const trimmed = value.trim();
+      if (!trimmed) return "";
+      if (allowAnchor && /^#[A-Za-z][\w-]*$/.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed);
+        return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+      } catch {
+        return null;
+      }
+    }
+
     async function saveBlogSettings() {
       if (!client || !settingsForm || !settingsForm.reportValidity()) return;
       const rawCategories = (settingsCategoryArea?.value ?? "").split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
@@ -703,6 +801,22 @@ import { sitePath } from "../../lib/site";
         return;
       }
 
+      const impactMetrics = parseImpactMetrics();
+      if (!impactMetrics) {
+        showStatus("Check impact snapshots: use up to 8 lines with Label | value | unit | period | source; every field is required.", true);
+        return;
+      }
+
+      const languages = [...new Set((settingsLanguagesArea?.value ?? "")
+        .split(/\r?\n/)
+        .map((language) => language.trim())
+        .filter(Boolean))];
+      if (!languages.length || languages.length > 12 ||
+          languages.some((language) => !/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(language))) {
+        showStatus("Enter 1-12 language codes such as en, kri, fr, zh-CN, or es.", true);
+        return;
+      }
+
       const newsletterUrl = String(settingField("newsletter_url").value).trim();
       if (newsletterUrl) {
         try {
@@ -712,6 +826,14 @@ import { sitePath } from "../../lib/site";
           showStatus("Use a full subscription link starting with https:// or http://.", true);
           return;
         }
+      }
+
+      const dpsUrl = parseMenuDestination(String(settingField("dps_url").value), false);
+      const nmsaUrl = parseMenuDestination(String(settingField("nmsa_url").value), false);
+      const aboutUrl = parseMenuDestination(String(settingField("about_url").value), true);
+      if (dpsUrl === null || nmsaUrl === null || aboutUrl === null) {
+        showStatus("Menu destinations must be blank, a #page-anchor, or a full http:// or https:// address.", true);
+        return;
       }
 
       const values = {
@@ -730,7 +852,17 @@ import { sitePath } from "../../lib/site";
         default_layout: settingField("default_layout").value,
         default_action: settingField("default_action").value,
         contact_email: String(settingField("contact_email").value).trim(),
+        contact_phone: String(settingField("contact_phone").value).trim(),
+        office_address: String(settingField("office_address").value).trim(),
         newsletter_url: newsletterUrl,
+        dps_url: dpsUrl,
+        nmsa_url: nmsaUrl,
+        about_url: aboutUrl || "#about",
+        strategy_button_label: String(settingField("strategy_button_label").value).trim(),
+        strategy_title: String(settingField("strategy_title").value).trim(),
+        strategy_body: String(settingField("strategy_body").value).trim(),
+        impact_metrics: impactMetrics,
+        reader_languages: languages,
         social_links: socialLinks,
         theme: settingField("theme").value,
         updated_at: new Date().toISOString(),
@@ -823,6 +955,49 @@ import { sitePath } from "../../lib/site";
       }
     }
 
+    async function loadFeedbackInbox() {
+      if (!client || !feedbackInbox) return;
+      feedbackInbox.textContent = "Loading feedback…";
+      const { data, error } = await client
+        .from("reader_feedback")
+        .select("id,name,email,message,created_at")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) {
+        feedbackInbox.textContent = "";
+        showStatus(`Reader feedback could not be loaded: ${error.message}. Run the complete current setup.sql in Supabase.`, true);
+        return;
+      }
+      feedbackInbox.replaceChildren();
+      if (!data?.length) {
+        feedbackInbox.textContent = "No reader feedback yet.";
+        return;
+      }
+      for (const entry of data) {
+        const card = document.createElement("article");
+        card.className = "feedback-entry";
+        const meta = document.createElement("p");
+        meta.className = "story-meta";
+        meta.textContent = `${entry.name || "Reader"}${entry.email ? ` · ${entry.email}` : ""} · ${new Date(entry.created_at).toLocaleString()}`;
+        const message = document.createElement("p");
+        message.textContent = entry.message;
+        const remove = document.createElement("button");
+        remove.className = "text-button danger-button";
+        remove.type = "button";
+        remove.textContent = "Delete feedback";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Delete this feedback entry?")) return;
+          remove.disabled = true;
+          const { error: deleteError } = await client.from("reader_feedback").delete().eq("id", entry.id);
+          remove.disabled = false;
+          showStatus(deleteError ? `Feedback could not be deleted: ${deleteError.message}` : "Feedback deleted.", Boolean(deleteError));
+          if (!deleteError) await loadFeedbackInbox();
+        });
+        card.append(meta, message, remove);
+        feedbackInbox.append(card);
+      }
+    }
+
     function selectAdminView(view: "stories" | "settings") {
       if (view === "settings" && !canManageAll) return;
       if (storiesWorkspace) storiesWorkspace.hidden = view !== "stories";
@@ -830,7 +1005,10 @@ import { sitePath } from "../../lib/site";
       document.querySelectorAll<HTMLButtonElement>("[data-admin-view]").forEach((button) => {
         button.classList.toggle("is-active", button.dataset.adminView === view);
       });
-      if (view === "settings") void loadStaffList();
+      if (view === "settings") {
+        void loadStaffList();
+        void loadFeedbackInbox();
+      }
     }
 
     async function initialize() {

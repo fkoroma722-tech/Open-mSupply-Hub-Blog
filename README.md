@@ -81,9 +81,30 @@ and asks Supabase to refresh its schema cache when complete.
 Administrators can use the **Settings** tab to change the site name, homepage
 copy, footer, categories, default story category/district/layout, preferred
 primary action after preview, contact and subscription links, social links,
-and color theme. The staff panel can add, rename, change roles, or remove
-existing invited users from the blog; invite the user in Supabase Authentication
-first. Removing someone from blog staff does not delete their Supabase account.
+color theme, office address and phone, public menu destinations, Strategy 2030
+heading and text, reader languages, and sourced impact indicators. The staff
+panel can add, rename, change roles, or remove existing invited users from the
+blog; invite the user in Supabase Authentication first. Removing someone from
+blog staff does not delete their Supabase account. Staff can also review and
+delete feedback submitted by readers.
+
+The public page includes story search and topic/district filters, an interactive
+Sierra Leone district map, a resource library for reports attached to published
+stories, and a feedback form. The 16-district map shows Open mSupply rollout
+status: green for complete, amber for ongoing, and red for yet to be completed.
+Statuses are maintained in `src/pages/index.astro`. District boundaries are
+from [UN OCHA / HDX Sierra Leone COD-AB v02](https://data.humdata.org/dataset/cod-ab-sle)
+(reviewed 2026; source boundaries 2017; CC BY-IGO 3.0). Impact figures are not
+prefilled: administrators must enter verified values, periods, and sources in
+Settings. Public menu entries DPS, NMSA, and About us are always shown;
+configure their destinations in Settings. The Strategy 2030 button appears
+once its text has been added in Settings.
+
+The language selector offers browser-translation guidance for the configured
+languages (English, Krio, French, Mandarin Chinese, Spanish by default). It
+does not translate or store content itself: readers use their browser's
+translation feature, whose supported languages and translation quality vary.
+In particular, Krio may not be available in every browser.
 
 The Story desk asks you to preview before saving, scheduling, or publishing.
 From the preview you can go back to edit, save a staff-only draft, publish
