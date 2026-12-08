@@ -37,7 +37,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
       const { data: post, error } = await client
         .from("posts")
-        .select("title,body,category,district,photo_path,document_path,document_name,layout,created_at")
+        .select("title,body,category,district,institution,photo_path,document_path,document_name,layout,created_at")
         .eq("id", id)
         .eq("published", true)
         .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
@@ -67,7 +67,12 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
       if (title) title.textContent = post.title;
       if (category) category.textContent = post.category;
       if (deck) deck.textContent = createStoryExcerpt(post.body);
-      if (meta) meta.textContent = `${post.district} · ${new Date(post.created_at).toLocaleDateString()}`;
+      const institutionName = post.institution === "dps"
+        ? "DPS"
+        : post.institution === "nmsa"
+          ? "NMSA"
+          : "Open mSupply Hub";
+      if (meta) meta.textContent = `${institutionName} · ${post.district} · ${new Date(post.created_at).toLocaleDateString()}`;
       if (body) {
         body.replaceChildren(createStoryBody(document, post.body));
       }

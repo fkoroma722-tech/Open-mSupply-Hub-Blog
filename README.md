@@ -31,12 +31,15 @@ drafts are staff-only.
    user must exist in Supabase Auth before the SQL can add them to `editors`.
 5. To invite another staff member, invite them in **Authentication → Users**,
    then sign in as an administrator and add their email under **Staff login →
-   Settings → Editorial staff**. Choose Editor or Administrator there. Do not
-   grant Administrator unless they should manage all posts, settings, and staff.
+   Settings → Editorial staff**. Assign them to DPS, NMSA, or the Hub. Editors
+   can create and manage stories only for their assigned institution.
+   Administrators can manage all institutions, settings, and staff.
 
 `setup.sql` enables database row-level security. Anyone can read published
-posts; only listed editors can create posts and only authors or administrators
-can edit/delete them. The `post-photos` bucket is private: invited editors can
+posts; listed editors can create stories for their assigned institution and
+only authors or administrators can edit/delete them. DPS and NMSA have separate
+public activity pages at `/dps/` and `/nmsa/`; the homepage continues to show
+published stories from every institution. The `post-photos` bucket is private: invited editors can
 upload JPEG, PNG, or WebP images up to 10 MB, while public photo access is
 limited to images attached to published posts. The site displays those photos
 using short-lived signed URLs. Never add a Supabase `service_role` key to the
@@ -67,22 +70,25 @@ public blog no longer displays an admin or staff-login link.
 
 In the Story desk, write a post, choose a category and district, optionally
 select a photo, then publish it or save it as a draft. Published stories and
-their photos appear on the public homepage; drafts are only visible to signed
-in editors. Markdown stories already in `src/content/blog/` remain available
-as before.
+their photos appear on the public homepage and on the assigned institution's
+page; drafts are only visible to that institution's editors and administrators.
+Markdown stories already in `src/content/blog/` remain available as before.
 
 For an existing Supabase project, rerun the **complete, latest** `setup.sql`
 from this repository in its SQL Editor to add any missing story columns
-(including `document_path`), create the blog settings table and staff-management
-functions, and refresh storage permissions. Run it in the same project whose
+(including `institution`), create the blog settings table and institution-scoped
+staff-management functions, and refresh storage permissions. Existing posts and
+staff are assigned to the Hub by default; administrators can reassign staff in
+Settings → Editorial staff. Run it in the same project whose
 URL is configured in GitHub Actions. The file is designed to be safe to rerun
 and asks Supabase to refresh its schema cache when complete.
 
 Administrators can use the **Settings** tab to change the site name, homepage
 copy, footer, categories, default story category/district/layout, preferred
 primary action after preview, contact and subscription links, social links,
-color theme, office address and phone, public menu destinations, Strategy 2030
-heading and text, reader languages, and sourced impact indicators. The staff
+color theme, office address and phone, optional official DPS/NMSA website links,
+the About us destination, Strategy 2030 heading and text, reader languages, and
+sourced impact indicators. The staff
 panel can add, rename, change roles, or remove existing invited users from the
 blog; invite the user in Supabase Authentication first. Removing someone from
 blog staff does not delete their Supabase account. Staff can also review and
@@ -97,8 +103,9 @@ from [UN OCHA / HDX Sierra Leone COD-AB v02](https://data.humdata.org/dataset/co
 (reviewed 2026; source boundaries 2017; CC BY-IGO 3.0). Impact figures are not
 prefilled: administrators must enter verified values, periods, and sources in
 Settings. Public menu entries DPS, NMSA, and About us are always shown;
-configure their destinations in Settings. The Strategy 2030 button appears
-once its text has been added in Settings.
+the DPS and NMSA entries open their activity pages, with optional official
+website links configurable in Settings. About us can be configured there too.
+The Strategy 2030 button appears once its text has been added in Settings.
 
 The language selector offers browser-translation guidance for the configured
 languages (English, Krio, French, Mandarin Chinese, Spanish by default). It

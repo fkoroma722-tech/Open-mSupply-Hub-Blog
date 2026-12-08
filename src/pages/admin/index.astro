@@ -21,7 +21,7 @@ import { sitePath } from "../../lib/site";
           <button type="button" class="admin-tab" data-admin-view="settings" id="settings-tab" hidden>Settings</button>
         </nav>
         <div id="stories-workspace">
-        <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Drafts stay staff-only; published stories, photos, and report links are public.</p>
+        <p class="admin-intro">Signed in as <strong id="editor-name"></strong>. Choose the institution for each story; it appears on that institution’s page and the main Hub. Editors can manage only their assigned institution’s stories.</p>
         <form class="admin-form post-form" id="post-form">
           <input type="hidden" name="post-id" />
           <div id="story-edit-fields">
@@ -29,6 +29,13 @@ import { sitePath } from "../../lib/site";
             <input type="text" name="title" maxlength="140" required />
           </label>
           <div class="form-row">
+            <label>Institution
+              <select name="institution" required>
+                <option value="hub">Open mSupply Hub</option>
+                <option value="dps">Directorate of Pharmaceutical Services (DPS)</option>
+                <option value="nmsa">National Medical Supplies Agency (NMSA)</option>
+              </select>
+            </label>
             <label>Category
               <select name="category" required>
                 <option value="news">News</option>
@@ -217,11 +224,11 @@ import { sitePath } from "../../lib/site";
 
             <fieldset>
               <legend>Public menu destinations</legend>
-              <p class="muted">DPS, NMSA, and About us appear in the public Menu. Use a full https:// address or an on-page anchor such as #about.</p>
-              <label>DPS website
+              <p class="muted">DPS and NMSA link to their activity pages. Optional official website links appear as additional menu items. About us can link to an on-page anchor or website.</p>
+              <label>DPS official website (optional)
                 <input type="text" name="dps_url" maxlength="500" placeholder="https://..." />
               </label>
-              <label>NMSA website
+              <label>NMSA official website (optional)
                 <input type="text" name="nmsa_url" maxlength="500" placeholder="https://..." />
               </label>
               <label>About us destination
@@ -275,7 +282,7 @@ import { sitePath } from "../../lib/site";
 
           <section class="staff-settings">
             <h2>Editorial staff</h2>
-            <p class="muted">First invite the person under Supabase Authentication → Users. Then add their invited email here and choose their access level.</p>
+            <p class="muted">First invite the person under Supabase Authentication → Users. Then add their email, assign their institution, and choose whether they are an administrator. Editors can only manage their institution’s stories.</p>
             <form class="admin-form staff-add-form" id="staff-add-form">
               <div class="form-row">
                 <label>Invited email
@@ -285,6 +292,13 @@ import { sitePath } from "../../lib/site";
                   <input type="text" name="display_name" maxlength="100" required />
                 </label>
               </div>
+              <label>Institution
+                <select name="institution" required>
+                  <option value="dps">Directorate of Pharmaceutical Services (DPS)</option>
+                  <option value="nmsa">National Medical Supplies Agency (NMSA)</option>
+                  <option value="hub">Open mSupply Hub</option>
+                </select>
+              </label>
               <label class="checkbox-label"><input type="checkbox" name="is_admin" /> Administrator (can manage blog settings and staff)</label>
               <button class="secondary-button" type="submit">Add invited staff member</button>
             </form>
@@ -314,6 +328,7 @@ import { sitePath } from "../../lib/site";
       body: string;
       category: string;
       district: string;
+      institution: "hub" | "dps" | "nmsa";
       photo_path: string | null;
       document_path: string | null;
       document_name: string | null;
@@ -330,6 +345,7 @@ import { sitePath } from "../../lib/site";
       email: string;
       display_name: string;
       is_admin: boolean;
+      institution: "hub" | "dps" | "nmsa";
       created_at: string;
     };
 
@@ -340,6 +356,7 @@ import { sitePath } from "../../lib/site";
     const settingsTab = document.querySelector<HTMLButtonElement>("#settings-tab");
     const list = document.querySelector<HTMLElement>("#post-list");
     const form = document.querySelector<HTMLFormElement>("#post-form");
+    const institutionSelect = form?.querySelector<HTMLSelectElement>('[name="institution"]');
     const settingsForm = document.querySelector<HTMLFormElement>("#blog-settings-form");
     const staffAddForm = document.querySelector<HTMLFormElement>("#staff-add-form");
     const staffList = document.querySelector<HTMLElement>("#staff-list");
@@ -362,6 +379,7 @@ import { sitePath } from "../../lib/site";
     let activeUser: User | null = null;
     let activePost: Post | null = null;
     let canManageAll = false;
+    let editorInstitution: "hub" | "dps" | "nmsa" = "hub";
     let previewPhotoUrl: string | null = null;
     let storedPhotoUrl: string | null = null;
     let previewFile: File | null = null;
@@ -501,6 +519,24 @@ import { sitePath } from "../../lib/site";
       return date.toISOString().slice(0, 16);
     }
 
+    const institutionLabels: Record<"hub" | "dps" | "nmsa", string> = {
+      hub: "Open mSupply Hub",
+      dps: "DPS",
+      nmsa: "NMSA",
+    };
+
+    function configureInstitutionSelect(selected?: "hub" | "dps" | "nmsa") {
+      if (!institutionSelect) return;
+      const options: Array<["hub" | "dps" | "nmsa", string]> = canManageAll
+        ? [["hub", institutionLabels.hub], ["dps", institutionLabels.dps], ["nmsa", institutionLabels.nmsa]]
+        : [[editorInstitution, institutionLabels[editorInstitution]]];
+      institutionSelect.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+      institutionSelect.value = selected && options.some(([value]) => value === selected)
+        ? selected
+        : canManageAll ? "hub" : editorInstitution;
+      institutionSelect.disabled = !canManageAll;
+    }
+
     function resetForm() {
       if (previewPhotoUrl) URL.revokeObjectURL(previewPhotoUrl);
       previewPhotoUrl = null;
@@ -513,6 +549,7 @@ import { sitePath } from "../../lib/site";
       previewDocumentFile = null;
       form?.reset();
       field("post-id").value = "";
+      configureInstitutionSelect();
       populateCategorySelect(field("category") as HTMLSelectElement, blogSettings.categories, blogSettings.default_category);
       field("category").value = blogSettings.default_category;
       field("district").value = blogSettings.default_district;
@@ -532,6 +569,7 @@ import { sitePath } from "../../lib/site";
       const body = field("body").value;
       const category = field("category").value;
       const district = field("district").value.trim();
+      const institution = institutionSelect?.value as "hub" | "dps" | "nmsa" | undefined;
       const layout = (layoutSelect?.value ?? "photo-top") as DisplayLayout;
 
       if (previewElements.title) previewElements.title.textContent = title || "Your story title";
@@ -539,7 +577,9 @@ import { sitePath } from "../../lib/site";
       if (previewElements.deck) {
         previewElements.deck.textContent = createStoryExcerpt(body) || "Your story preview will appear here as you write.";
       }
-      if (previewElements.meta) previewElements.meta.textContent = district || "National";
+      if (previewElements.meta) {
+        previewElements.meta.textContent = `${institution ? institutionLabels[institution] : "Open mSupply Hub"} · ${district || "National"}`;
+      }
       if (previewElements.body) previewElements.body.replaceChildren(createStoryBody(document, body));
       previewElements.article?.setAttribute("data-layout", layout);
 
@@ -587,7 +627,7 @@ import { sitePath } from "../../lib/site";
       if (!client || !list) return;
       const { data, error } = await client
         .from("posts")
-        .select("id,title,body,category,district,photo_path,document_path,document_name,document_type,layout,published,publish_at,author_id,author_name,created_at")
+        .select("id,title,body,category,district,institution,photo_path,document_path,document_name,document_type,layout,published,publish_at,author_id,author_name,created_at")
         .order("created_at", { ascending: false });
       if (error) {
         showStatus(`Stories could not be loaded: ${error.message}`, true);
@@ -616,7 +656,7 @@ import { sitePath } from "../../lib/site";
           : post.publish_at && new Date(post.publish_at) > new Date()
             ? `Scheduled · ${new Date(post.publish_at).toLocaleString()}`
             : "Published";
-        meta.textContent = `${publishState} · ${post.category} · ${post.district}`;
+        meta.textContent = `${publishState} · ${institutionLabels[post.institution]} · ${post.category} · ${post.district}`;
         summary.append(title, meta);
 
         const actions = document.createElement("div");
@@ -629,6 +669,7 @@ import { sitePath } from "../../lib/site";
           activePost = post;
           field("post-id").value = post.id;
           field("title").value = post.title;
+          configureInstitutionSelect(post.institution);
           populateCategorySelect(field("category") as HTMLSelectElement, blogSettings.categories, post.category);
           field("category").value = post.category;
           field("district").value = post.district;
@@ -917,6 +958,12 @@ import { sitePath } from "../../lib/site";
           role.append(option);
         }
         role.value = String(member.is_admin);
+        const institution = document.createElement("select");
+        institution.setAttribute("aria-label", `Institution for ${member.email}`);
+        for (const value of ["hub", "dps", "nmsa"] as const) {
+          institution.add(new Option(institutionLabels[value], value));
+        }
+        institution.value = member.institution;
         identity.append(email, name);
 
         const actions = document.createElement("div");
@@ -929,7 +976,7 @@ import { sitePath } from "../../lib/site";
         remove.className = "text-button danger-button";
         remove.type = "button";
         remove.textContent = "Remove";
-        actions.append(role, save, remove);
+        actions.append(institution, role, save, remove);
         row.append(identity, actions);
         row.addEventListener("submit", async (event) => {
           event.preventDefault();
@@ -938,6 +985,7 @@ import { sitePath } from "../../lib/site";
             p_user_id: member.user_id,
             p_display_name: name.value.trim(),
             p_is_admin: role.value === "true",
+            p_institution: institution.value,
           });
           save.disabled = false;
           showStatus(updateError ? `Staff member could not be updated: ${updateError.message}` : "Staff member updated.", Boolean(updateError));
@@ -1030,7 +1078,7 @@ import { sitePath } from "../../lib/site";
       activeUser = session.user;
       const { data: editor, error } = await client
         .from("editors")
-        .select("display_name,is_admin")
+        .select("display_name,is_admin,institution")
         .eq("user_id", session.user.id)
         .maybeSingle();
       if (error) {
@@ -1044,6 +1092,8 @@ import { sitePath } from "../../lib/site";
       }
 
       canManageAll = editor.is_admin;
+      editorInstitution = editor.institution;
+      configureInstitutionSelect();
       if (settingsTab) settingsTab.hidden = !canManageAll;
       const editorName = document.querySelector<HTMLElement>("#editor-name");
       if (editorName) editorName.textContent = editor.display_name;
@@ -1063,15 +1113,17 @@ import { sitePath } from "../../lib/site";
       if (!client || !staffAddForm.reportValidity()) return;
       const email = staffAddForm.elements.namedItem("email");
       const displayName = staffAddForm.elements.namedItem("display_name");
+      const institution = staffAddForm.elements.namedItem("institution");
       const adminCheckbox = staffAddForm.elements.namedItem("is_admin");
       if (!(email instanceof HTMLInputElement) || !(displayName instanceof HTMLInputElement) ||
-          !(adminCheckbox instanceof HTMLInputElement)) return;
+          !(institution instanceof HTMLSelectElement) || !(adminCheckbox instanceof HTMLInputElement)) return;
       const submit = staffAddForm.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (submit) submit.disabled = true;
       const { error } = await client.rpc("admin_add_editor", {
         p_email: email.value.trim(),
         p_display_name: displayName.value.trim(),
         p_is_admin: adminCheckbox.checked,
+        p_institution: institution.value,
       });
       if (submit) submit.disabled = false;
       showStatus(error
@@ -1182,6 +1234,7 @@ import { sitePath } from "../../lib/site";
         title: field("title").value.trim(),
         category: field("category").value,
         district: field("district").value.trim(),
+        institution: institutionSelect?.value ?? editorInstitution,
         body: field("body").value.trim(),
         photo_path: photoPath,
         document_path: documentPath,
@@ -1250,7 +1303,7 @@ import { sitePath } from "../../lib/site";
     document.querySelector<HTMLButtonElement>("#publish-now")?.addEventListener("click", () => void saveStory("publish"));
 
     cancelButton?.addEventListener("click", resetForm);
-    for (const name of ["title", "category", "district", "body", "photo", "document"]) {
+    for (const name of ["title", "institution", "category", "district", "body", "photo", "document"]) {
       field(name).addEventListener("input", updatePreview);
       field(name).addEventListener("change", updatePreview);
     }

@@ -1,0 +1,133 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { sitePath } from "../lib/site";
+
+interface Props {
+  institution: "dps" | "nmsa";
+  institutionName: string;
+  title: string;
+  description: string;
+}
+
+const { institution, institutionName, title, description } = Astro.props;
+---
+
+<BaseLayout title={title} description={description}>
+  <main data-institution-feed={institution} data-institution-name={institutionName}>
+    <section class="hero institution-hero">
+      <div class="shell">
+        <span class="eyebrow">{institutionName}</span>
+        <h1>{title}</h1>
+        <p class="hero-copy">{description}</p>
+        <a class="institution-home-link" href={sitePath()}>Open mSupply Hub home</a>
+      </div>
+    </section>
+    <section class="featured institution-stories">
+      <div class="shell">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Updates and activities</span>
+            <h2>{institutionName} supply chain activities</h2>
+          </div>
+        </div>
+        <p class="form-status" id="institution-feed-status" role="status" aria-live="polite">
+          Loading {institutionName} activities…
+        </p>
+        <div class="story-grid" id="institution-story-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    import { getSupabaseClient, isSupabaseConfigured, photoBucket } from "../lib/supabase";
+    import { sitePath } from "../lib/site";
+    import { createStoryExcerpt } from "../lib/story-format";
+
+    const root = document.querySelector<HTMLElement>("[data-institution-feed]");
+    const institution = root?.dataset.institutionFeed;
+    const institutionName = root?.dataset.institutionName ?? "institution";
+    const list = document.querySelector<HTMLElement>("#institution-story-list");
+    const status = document.querySelector<HTMLElement>("#institution-feed-status");
+    const client = getSupabaseClient();
+
+    async function loadInstitutionStories() {
+      if (!institution || !list || !status) return;
+      if (!client || !isSupabaseConfigured) {
+        status.textContent = "Institution activity feeds are not configured yet.";
+        return;
+      }
+
+      const { data: posts, error } = await client
+        .from("posts")
+        .select("id,title,body,category,district,photo_path,created_at")
+        .eq("institution", institution)
+        .eq("published", true)
+        .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        console.error(`Could not load ${institution} activities.`, error);
+        status.textContent = "Activities could not be loaded. Please try again later.";
+        status.classList.add("is-error");
+        return;
+      }
+
+      list.replaceChildren();
+      const photoResults = await Promise.all((posts ?? []).map(async (post) => {
+        if (!post.photo_path) return { url: null, error: null };
+        const { data, error: photoError } = await client.storage
+          .from(photoBucket)
+          .createSignedUrl(post.photo_path, 3600);
+        if (photoError) {
+          console.error(`Could not load a ${institution} activity photo.`, photoError);
+          return { url: null, error: photoError.message };
+        }
+        return { url: data.signedUrl, error: null };
+      }));
+
+      for (const [index, post] of (posts ?? []).entries()) {
+        const href = new URL(sitePath("blog/post/"), window.location.origin);
+        href.searchParams.set("id", post.id);
+
+        const card = document.createElement("a");
+        card.className = "story-card";
+        card.href = href.toString();
+        const art = document.createElement("div");
+        art.className = "story-art";
+        if (photoResults[index]?.url) {
+          const image = document.createElement("img");
+          image.src = photoResults[index].url;
+          image.alt = "";
+          art.append(image);
+        } else {
+          art.textContent = post.category.slice(0, 1).toUpperCase();
+        }
+
+        const content = document.createElement("div");
+        content.className = "story-body";
+        const meta = document.createElement("span");
+        meta.className = "story-meta";
+        meta.textContent = `${post.category} · ${post.district}`;
+        const heading = document.createElement("h3");
+        heading.textContent = post.title;
+        const excerpt = document.createElement("p");
+        excerpt.textContent = createStoryExcerpt(post.body, 150);
+        content.append(meta, heading, excerpt);
+        card.append(art, content);
+        list.append(card);
+      }
+
+      const photoError = photoResults.find((result) => result.error)?.error;
+      status.textContent = photoError
+        ? `Some ${institutionName} photos could not be displayed. Check the post-photos storage policies in Supabase.`
+        : posts?.length
+          ? ""
+          : `No ${institutionName} activities have been published yet.`;
+      status.hidden = Boolean(posts?.length) && !photoError;
+      status.classList.toggle("is-error", Boolean(photoError));
+    }
+
+    void loadInstitutionStories();
+  </script>
+</BaseLayout>
