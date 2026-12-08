@@ -69,26 +69,34 @@ const mapDistricts = districtMap.districts.map((district) => ({
           <h3>Open mSupply rollout by district</h3>
           <p class="muted">District colors show where Open mSupply rollout is complete, ongoing, or yet to be completed.</p>
           <div class="district-map-wrap">
-            <svg class="district-map" viewBox={districtMap.viewBox} role="img" aria-label="Open mSupply rollout status across Sierra Leone districts">
-              {mapDistricts.map(({ district, status }) => (
-                <path
-                  d={district.path}
-                  class="district-map-shape"
-                  data-map-district={district.name}
-                  data-rollout-status={status}
-                  data-rollout-label={rolloutLabels[status]}
-                  aria-label={`${district.name}: ${rolloutLabels[status]}`}
-                >
-                  <title>{district.name}: {rolloutLabels[status]}</title>
-                </path>
-              ))}
-            </svg>
+            <div class="district-map-stage">
+              <svg class="district-map" viewBox={districtMap.viewBox} role="img" aria-label="Open mSupply rollout status across Sierra Leone districts">
+                {mapDistricts.map(({ district, status }) => (
+                  <path
+                    d={district.path}
+                    class="district-map-shape"
+                    data-map-district={district.name}
+                    data-rollout-status={status}
+                    data-rollout-label={rolloutLabels[status]}
+                    aria-label={`${district.name}: ${rolloutLabels[status]}`}
+                  >
+                    <title>{district.name}: {rolloutLabels[status]}</title>
+                  </path>
+                ))}
+              </svg>
+              <button class="secondary-button map-download" id="download-rollout-map" type="button" aria-label="Download map as SVG" title="Download map as SVG">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M12 15V3" />
+                </svg>
+              </button>
+            </div>
             <ul class="district-map-legend" aria-label="Open mSupply rollout status">
               <li><span class="rollout-swatch rollout-complete"></span>Rollout complete</li>
               <li><span class="rollout-swatch rollout-ongoing"></span>Rollout ongoing</li>
               <li><span class="rollout-swatch rollout-pending"></span>Yet to be completed</li>
             </ul>
-            <button class="secondary-button map-download" id="download-rollout-map" type="button">Download map (SVG)</button>
             <p class="map-attribution">Boundaries: <a href="https://data.humdata.org/dataset/cod-ab-sle" target="_blank" rel="noopener noreferrer">UN OCHA / HDX Sierra Leone COD-AB v02</a> (reviewed 2026; source boundaries 2017), CC BY-IGO 3.0.</p>
           </div>
         </div>

@@ -321,7 +321,21 @@ h1 {
 .district-explorer h3 { margin: 0; font-size: 20px; }
 .district-explorer > p { grid-column: 1; margin: 0; }
 .district-map-wrap { grid-column: 2; grid-row: 1 / span 2; }
-.district-map { display: block; width: min(100%, 360px); max-height: 360px; margin-inline: auto; }
+.district-map-stage { position: relative; width: min(100%, 360px); margin-inline: auto; }
+.district-map { display: block; width: 100%; max-height: 360px; }
+.map-download {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 40px;
+  min-height: 40px;
+  place-items: center;
+  padding: 0;
+  box-shadow: 0 2px 8px rgba(23,33,29,.12);
+}
+.map-download svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.map-download:hover, .map-download:focus-visible { border-color: var(--green); color: var(--green); }
 .district-map-shape { stroke: white; stroke-width: 1.5; cursor: pointer; transition: stroke-width .15s ease; vector-effect: non-scaling-stroke; }
 .district-map-shape[data-rollout-status="complete"] { fill: #25833b; }
 .district-map-shape[data-rollout-status="ongoing"] { fill: #d99a1a; }
@@ -333,7 +347,6 @@ h1 {
 .rollout-complete { background: #25833b; }
 .rollout-ongoing { background: #d99a1a; }
 .rollout-pending { background: #c54040; }
-.map-download { display: block; margin: 14px auto 0; }
 .map-attribution { margin: 8px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
 .story-grid {
   display: grid;
