@@ -98,7 +98,7 @@ img { max-width: 100%; display: block; }
 
 .nav-links a:hover { color: var(--green); }
 
-.menu-toggle {
+.menu-toggle, .search-toggle {
   min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -109,6 +109,36 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
   cursor: pointer;
 }
+
+.search-toggle[aria-expanded="true"] { border-color: var(--green); background: var(--cream); }
+
+.header-search {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(360px, calc(100vw - 32px));
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 14px 30px rgba(23,33,29,.12);
+}
+
+.header-search label { color: #34433b; font-size: 13px; font-weight: 700; }
+.header-search input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cbd6cf;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.search-results-status { margin: 0; color: var(--muted); font-size: 13px; }
 
 .main-menu {
   position: absolute;
@@ -227,19 +257,6 @@ h1 {
   font-size: 20px;
 }
 
-.hero-search {
-  display: grid;
-  gap: 7px;
-  max-width: 520px;
-  margin-top: 24px;
-}
-
-.hero-search label {
-  color: #34433b;
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .hero-stat {
   border-left: 1px solid var(--line);
   padding: 18px 0 18px 32px;
@@ -278,7 +295,7 @@ h1 {
   font-weight: 700;
 }
 
-.hero-search input, .resource-search input,
+.resource-search input,
 .feedback-form input, .feedback-form textarea {
   width: 100%;
   min-height: 44px;
@@ -289,8 +306,6 @@ h1 {
   color: var(--ink);
   font: inherit;
 }
-
-.search-results-status { margin: 0; color: var(--muted); font-size: 13px; }
 
 .district-explorer {
   display: grid;
@@ -318,6 +333,7 @@ h1 {
 .rollout-complete { background: #25833b; }
 .rollout-ongoing { background: #d99a1a; }
 .rollout-pending { background: #c54040; }
+.map-download { display: block; margin: 14px auto 0; }
 .map-attribution { margin: 8px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
 .story-grid {
   display: grid;
