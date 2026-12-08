@@ -172,13 +172,12 @@ const mapDistricts = districtMap.districts.map((district) => ({
 
     <section class="newsletter shell" id="newsletter">
       <div class="newsletter-inner">
-        <div>
+        <div class="newsletter-copy">
           <span class="eyebrow">The brief</span>
           <h2>Follow the work.</h2>
-          <p>Monthly updates on supply chain innovation and field lessons.</p>
         </div>
         <form class="subscribe" id="subscribe-form" action="mailto:hello@example.com" method="get">
-          <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required />
+          <input type="email" name="email" placeholder="Your email" aria-label="Email address" required />
           <button type="submit">Subscribe</button>
         </form>
       </div>
@@ -186,10 +185,9 @@ const mapDistricts = districtMap.districts.map((district) => ({
 
     <section class="featured feedback-section" id="reader-feedback">
       <div class="shell feedback-shell">
-        <div>
+        <div class="feedback-heading">
           <span class="eyebrow">Help us improve</span>
           <h2>Share your feedback</h2>
-          <p class="muted">Tell us what was useful or what you would like us to cover next.</p>
         </div>
         <form id="feedback-form" class="feedback-form">
           <label>Your name (optional)
@@ -199,7 +197,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
             <input name="email" type="email" maxlength="254" autocomplete="email" />
           </label>
           <label>Your feedback
-            <textarea name="message" rows="3" minlength="3" maxlength="3000" required></textarea>
+            <textarea name="message" rows="1" minlength="3" maxlength="3000" required></textarea>
           </label>
           <label class="feedback-honeypot" aria-hidden="true">Leave this field empty
             <input name="website" type="text" tabindex="-1" autocomplete="off" />
