@@ -370,8 +370,9 @@ h1 {
 }
 
 .newsletter {
-  margin: 0 0 32px;
-  border-radius: 14px;
+  max-width: 780px;
+  margin: 0 auto 18px;
+  border-radius: 10px;
   background: var(--forest);
   color: white;
 }
@@ -379,14 +380,15 @@ h1 {
 .newsletter-inner {
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
-  padding: 24px 28px;
+  gap: 18px;
+  padding: 12px 18px;
 }
 
-.newsletter h2 { margin: 6px 0; font-size: 28px; }
-.newsletter p { margin: 0; color: #b9cbc2; }
+.newsletter .eyebrow { font-size: 10px; }
+.newsletter .eyebrow::before { width: 16px; }
+.newsletter h2 { margin: 3px 0 0; font-size: 19px; letter-spacing: -.02em; }
 
 .impact-grid, .resource-grid {
   display: grid;
@@ -412,27 +414,32 @@ h1 {
 .strategy-panel h2 { margin-top: 0; }
 .strategy-panel p { white-space: pre-line; }
 
-.feedback-section { padding-block: 26px; background: var(--cream); }
-.feedback-shell { display: grid; grid-template-columns: 1fr 1.2fr; gap: 28px; align-items: start; }
-.feedback-shell h2 { margin: 6px 0; font-size: 26px; }
-.feedback-form { display: grid; gap: 8px; }
-.feedback-form label { display: grid; gap: 4px; color: #34433b; font-size: 13px; font-weight: 700; }
-.feedback-form input, .feedback-form textarea { min-height: 38px; padding: 7px 10px; }
-.feedback-form textarea { min-height: 78px; resize: vertical; }
+.feedback-section { padding-block: 14px; background: var(--cream); }
+.feedback-shell { display: grid; grid-template-columns: minmax(150px, .7fr) minmax(0, 3fr); gap: 20px; align-items: center; }
+.feedback-heading .eyebrow { font-size: 10px; }
+.feedback-heading .eyebrow::before { width: 16px; }
+.feedback-shell h2 { margin: 4px 0 0; font-size: 19px; letter-spacing: -.02em; }
+.feedback-form { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.1fr) minmax(220px, 2fr) auto; align-items: end; gap: 8px; }
+.feedback-form label { display: grid; min-width: 0; gap: 3px; color: #34433b; font-size: 11px; font-weight: 700; }
+.feedback-form input, .feedback-form textarea { min-height: 36px; height: 36px; padding: 5px 8px; font-size: 13px; }
+.feedback-form textarea { resize: vertical; }
+.feedback-form > .button { min-height: 36px; padding-inline: 12px; white-space: nowrap; font-size: 12px; }
+.feedback-form .form-status { grid-column: 1 / -1; min-height: 0; margin: 0; font-size: 12px; }
+.feedback-form .form-status:empty { display: none; }
 .feedback-honeypot { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 .subscribe {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 10px;
+  gap: 6px;
 }
 
 .subscribe input {
   min-width: 0;
-  height: 48px;
+  height: 36px;
   border: 1px solid rgba(255,255,255,.18);
   border-radius: 8px;
-  padding: 0 14px;
+  padding: 0 10px;
   background: rgba(255,255,255,.08);
   color: white;
 }
@@ -441,7 +448,7 @@ h1 {
 .subscribe button {
   border: 0;
   border-radius: 8px;
-  padding: 0 18px;
+  padding: 0 12px;
   background: #a9d7bd;
   color: var(--forest);
   font-weight: 700;
@@ -839,10 +846,13 @@ h1 {
   .hero-grid, .newsletter-inner { grid-template-columns: 1fr; gap: 28px; }
   .district-explorer { grid-template-columns: 1fr; }
   .district-explorer > p, .district-map-wrap { grid-column: 1; grid-row: auto; }
-  .feedback-shell { grid-template-columns: 1fr; gap: 24px; }
+  .feedback-shell { grid-template-columns: 1fr; gap: 10px; }
+  .feedback-form { grid-template-columns: 1fr 1fr; }
+  .feedback-form label:nth-of-type(3) { grid-column: 1 / -1; }
+  .feedback-form > .button { justify-self: start; }
   .hero-stat { border-left: 0; border-top: 1px solid var(--line); padding: 22px 0 0; }
   .story-grid { grid-template-columns: 1fr; }
-  .newsletter-inner { padding: 20px 18px; gap: 14px; }
+  .newsletter-inner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
   .footer-language { justify-items: start; margin-left: 0; }
   .section-heading { align-items: start; }
   .footer-inner { flex-direction: column; }
@@ -863,5 +873,10 @@ h1 {
     width: 100%;
     max-height: 360px;
     margin: 18px 0;
+  }
+
+  @media (max-width: 480px) {
+    .feedback-form { grid-template-columns: 1fr; }
+    .feedback-form label:nth-of-type(3) { grid-column: auto; }
   }
 }
