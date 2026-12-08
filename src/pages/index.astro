@@ -302,7 +302,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
       }
       const { data: posts, error } = await client
         .from("posts")
-        .select("id,title,body,category,district,photo_path,document_path,document_name,created_at")
+        .select("id,title,body,category,district,institution,photo_path,document_path,document_name,created_at")
         .eq("published", true)
         .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
         .order("created_at", { ascending: false })
@@ -363,7 +363,12 @@ const mapDistricts = districtMap.districts.map((district) => ({
         content.className = "story-body";
         const meta = document.createElement("span");
         meta.className = "story-meta";
-        meta.textContent = `${post.category} · ${post.district}`;
+        const institutionName = post.institution === "dps"
+          ? "DPS"
+          : post.institution === "nmsa"
+            ? "NMSA"
+            : "Open mSupply Hub";
+        meta.textContent = `${institutionName} · ${post.category} · ${post.district}`;
         const title = document.createElement("h3");
         title.textContent = post.title;
         const excerpt = document.createElement("p");
@@ -394,7 +399,12 @@ const mapDistricts = districtMap.districts.map((district) => ({
           const title = document.createElement("h3");
           title.textContent = result.post.document_name;
           const meta = document.createElement("p");
-          meta.textContent = `${result.post.category} · ${result.post.district} · ${result.post.title}`;
+          const institutionName = result.post.institution === "dps"
+            ? "DPS"
+            : result.post.institution === "nmsa"
+              ? "NMSA"
+              : "Open mSupply Hub";
+          meta.textContent = `${institutionName} · ${result.post.category} · ${result.post.district} · ${result.post.title}`;
           const link = document.createElement("a");
           link.href = result.url;
           link.textContent = "Download resource";

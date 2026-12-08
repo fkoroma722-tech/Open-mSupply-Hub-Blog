@@ -6,8 +6,14 @@ create table if not exists public.editors (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   is_admin boolean not null default false,
+  institution text not null default 'hub' check (institution in ('hub','dps','nmsa')),
   created_at timestamptz not null default now()
 );
+
+alter table public.editors add column if not exists institution text not null default 'hub';
+alter table public.editors drop constraint if exists editors_institution_check;
+alter table public.editors add constraint editors_institution_check
+  check (institution in ('hub','dps','nmsa'));
 
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
@@ -15,6 +21,7 @@ create table if not exists public.posts (
   body text not null check (char_length(body) between 1 and 20000),
   category text not null,
   district text not null default 'National',
+  institution text not null default 'hub',
   photo_path text,
   document_path text,
   document_name text,
@@ -29,6 +36,10 @@ create table if not exists public.posts (
 
 alter table public.posts add column if not exists published boolean not null default true;
 alter table public.posts add column if not exists district text not null default 'National';
+alter table public.posts add column if not exists institution text not null default 'hub';
+alter table public.posts drop constraint if exists posts_institution_check;
+alter table public.posts add constraint posts_institution_check
+  check (institution in ('hub','dps','nmsa'));
 alter table public.posts add column if not exists photo_path text;
 alter table public.posts add column if not exists document_path text;
 alter table public.posts add column if not exists document_name text;
@@ -135,6 +146,17 @@ as $$
   );
 $$;
 
+create or replace function public.is_institution_editor(p_institution text)
+returns boolean
+language sql stable security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.editors
+    where user_id = auth.uid() and institution = p_institution
+  );
+$$;
+
 create or replace function public.posts_stamp()
 returns trigger
 language plpgsql security definer
@@ -158,10 +180,31 @@ begin
 end;
 $$;
 
+create or replace function public.posts_institution_guard()
+returns trigger
+language plpgsql security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE'
+      and new.institution is distinct from old.institution
+      and not public.is_admin() then
+    raise exception 'Only administrators can change a story institution'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
 drop trigger if exists posts_stamp on public.posts;
 create trigger posts_stamp
 before insert or update on public.posts
 for each row execute function public.posts_stamp();
+
+drop trigger if exists posts_institution_guard on public.posts;
+create trigger posts_institution_guard
+before update on public.posts
+for each row execute function public.posts_institution_guard();
 
 alter table public.posts enable row level security;
 alter table public.editors enable row level security;
@@ -212,28 +255,43 @@ create policy "Editors can delete reader feedback" on public.reader_feedback
 drop policy if exists "Public can read posts" on public.posts;
 drop policy if exists "Public can read published posts" on public.posts;
 create policy "Public can read published posts" on public.posts
-  for select to anon using (
+  for select to anon, authenticated using (
     published = true and (publish_at is null or publish_at <= now())
   );
 
 drop policy if exists "Editors can read all posts" on public.posts;
-create policy "Editors can read all posts" on public.posts
-  for select to authenticated using (public.is_editor());
+drop policy if exists "Editors can read institution posts" on public.posts;
+create policy "Editors can read institution posts" on public.posts
+  for select to authenticated using (
+    public.is_admin() or public.is_institution_editor(institution)
+  );
 
 drop policy if exists "Editors can post" on public.posts;
 create policy "Editors can post" on public.posts
-  for insert to authenticated with check (public.is_editor());
+  for insert to authenticated with check (
+    public.is_editor()
+    and (public.is_admin() or public.is_institution_editor(institution))
+  );
 
 drop policy if exists "Authors and admins can edit" on public.posts;
 create policy "Authors and admins can edit" on public.posts
   for update to authenticated
-  using (public.is_editor() and (author_id = auth.uid() or public.is_admin()))
-  with check (public.is_editor() and (author_id = auth.uid() or public.is_admin()));
+  using (
+    public.is_editor()
+    and (public.is_admin() or (author_id = auth.uid() and public.is_institution_editor(institution)))
+  )
+  with check (
+    public.is_editor()
+    and (public.is_admin() or (author_id = auth.uid() and public.is_institution_editor(institution)))
+  );
 
 drop policy if exists "Authors and admins can delete" on public.posts;
 create policy "Authors and admins can delete" on public.posts
   for delete to authenticated
-  using (public.is_editor() and (author_id = auth.uid() or public.is_admin()));
+  using (
+    public.is_editor()
+    and (public.is_admin() or (author_id = auth.uid() and public.is_institution_editor(institution)))
+  );
 
 drop policy if exists "Editors see own row" on public.editors;
 create policy "Editors see own row" on public.editors
@@ -245,15 +303,19 @@ create policy "Admins can view editorial staff" on public.editors
 
 revoke all on function public.is_editor() from public;
 revoke all on function public.is_admin() from public;
+revoke all on function public.is_institution_editor(text) from public;
 grant execute on function public.is_editor() to authenticated;
 grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_institution_editor(text) to authenticated;
 
+drop function if exists public.admin_list_editors();
 create or replace function public.admin_list_editors()
 returns table (
   user_id uuid,
   email text,
   display_name text,
   is_admin boolean,
+  institution text,
   created_at timestamptz
 )
 language plpgsql
@@ -265,17 +327,19 @@ begin
     raise exception 'Administrator access required' using errcode = '42501';
   end if;
   return query
-    select e.user_id, u.email::text, e.display_name, e.is_admin, e.created_at
+    select e.user_id, u.email::text, e.display_name, e.is_admin, e.institution, e.created_at
     from public.editors e
     join auth.users u on u.id = e.user_id
     order by e.created_at asc;
 end;
 $$;
 
+drop function if exists public.admin_add_editor(text, text, boolean);
 create or replace function public.admin_add_editor(
   p_email text,
   p_display_name text,
-  p_is_admin boolean default false
+  p_is_admin boolean,
+  p_institution text
 )
 returns void
 language plpgsql
@@ -292,6 +356,9 @@ begin
       or char_length(trim(p_display_name)) > 100 then
     raise exception 'Enter a valid email address and a display name of 1-100 characters';
   end if;
+  if p_institution is null or p_institution not in ('hub','dps','nmsa') then
+    raise exception 'Choose Hub, DPS, or NMSA for the staff member';
+  end if;
   select u.id into invited_user_id
   from auth.users u
   where lower(u.email) = lower(trim(p_email))
@@ -299,18 +366,26 @@ begin
   if invited_user_id is null then
     raise exception 'Invite this person in Supabase Authentication first, then add them here';
   end if;
-  insert into public.editors (user_id, display_name, is_admin)
-  values (invited_user_id, trim(p_display_name), coalesce(p_is_admin, false))
+  if not coalesce(p_is_admin, false)
+      and exists (select 1 from public.editors e where e.user_id = invited_user_id and e.is_admin)
+      and (select count(*) from public.editors e where e.is_admin) <= 1 then
+    raise exception 'At least one administrator must remain';
+  end if;
+  insert into public.editors (user_id, display_name, is_admin, institution)
+  values (invited_user_id, trim(p_display_name), coalesce(p_is_admin, false), p_institution)
   on conflict (user_id) do update
     set display_name = excluded.display_name,
-        is_admin = excluded.is_admin;
+        is_admin = excluded.is_admin,
+        institution = excluded.institution;
 end;
 $$;
 
+drop function if exists public.admin_update_editor(uuid, text, boolean);
 create or replace function public.admin_update_editor(
   p_user_id uuid,
   p_display_name text,
-  p_is_admin boolean
+  p_is_admin boolean,
+  p_institution text
 )
 returns void
 language plpgsql
@@ -324,6 +399,9 @@ begin
   if nullif(trim(p_display_name), '') is null or char_length(trim(p_display_name)) > 100 then
     raise exception 'Display name must be between 1 and 100 characters';
   end if;
+  if p_institution is null or p_institution not in ('hub','dps','nmsa') then
+    raise exception 'Choose Hub, DPS, or NMSA for the staff member';
+  end if;
   if not exists (select 1 from public.editors e where e.user_id = p_user_id) then
     raise exception 'Editorial account not found';
   end if;
@@ -334,7 +412,8 @@ begin
   end if;
   update public.editors e
   set display_name = trim(p_display_name),
-      is_admin = coalesce(p_is_admin, false)
+      is_admin = coalesce(p_is_admin, false),
+      institution = p_institution
   where e.user_id = p_user_id;
 end;
 $$;
@@ -361,12 +440,12 @@ end;
 $$;
 
 revoke all on function public.admin_list_editors() from public, anon;
-revoke all on function public.admin_add_editor(text, text, boolean) from public, anon;
-revoke all on function public.admin_update_editor(uuid, text, boolean) from public, anon;
+revoke all on function public.admin_add_editor(text, text, boolean, text) from public, anon;
+revoke all on function public.admin_update_editor(uuid, text, boolean, text) from public, anon;
 revoke all on function public.admin_remove_editor(uuid) from public, anon;
 grant execute on function public.admin_list_editors() to authenticated;
-grant execute on function public.admin_add_editor(text, text, boolean) to authenticated;
-grant execute on function public.admin_update_editor(uuid, text, boolean) to authenticated;
+grant execute on function public.admin_add_editor(text, text, boolean, text) to authenticated;
+grant execute on function public.admin_update_editor(uuid, text, boolean, text) to authenticated;
 grant execute on function public.admin_remove_editor(uuid) to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -414,7 +493,7 @@ create policy "Editors upload photos" on storage.objects
 drop policy if exists "Readers can view published photos" on storage.objects;
 drop policy if exists "Editors can view photos" on storage.objects;
 create policy "Readers can view published photos" on storage.objects
-  for select to anon
+  for select to anon, authenticated
   using (
     bucket_id = 'post-photos'
     and exists (
@@ -427,7 +506,18 @@ create policy "Readers can view published photos" on storage.objects
 
 create policy "Editors can view photos" on storage.objects
   for select to authenticated
-  using (bucket_id = 'post-photos' and public.is_editor());
+  using (
+    bucket_id = 'post-photos'
+    and (
+      public.is_admin()
+      or owner_id = auth.uid()::text
+      or exists (
+        select 1 from public.posts
+        where public.posts.photo_path = storage.objects.name
+          and public.is_institution_editor(public.posts.institution)
+      )
+    )
+  );
 
 drop policy if exists "Owners and admins delete photos" on storage.objects;
 create policy "Owners and admins delete photos" on storage.objects
@@ -450,7 +540,7 @@ create policy "Editors upload documents" on storage.objects
 drop policy if exists "Readers can view published documents" on storage.objects;
 drop policy if exists "Editors can view documents" on storage.objects;
 create policy "Readers can view published documents" on storage.objects
-  for select to anon
+  for select to anon, authenticated
   using (
     bucket_id = 'post-documents'
     and exists (
@@ -463,7 +553,18 @@ create policy "Readers can view published documents" on storage.objects
 
 create policy "Editors can view documents" on storage.objects
   for select to authenticated
-  using (bucket_id = 'post-documents' and public.is_editor());
+  using (
+    bucket_id = 'post-documents'
+    and (
+      public.is_admin()
+      or owner_id = auth.uid()::text
+      or exists (
+        select 1 from public.posts
+        where public.posts.document_path = storage.objects.name
+          and public.is_institution_editor(public.posts.institution)
+      )
+    )
+  );
 
 drop policy if exists "Owners and admins delete documents" on storage.objects;
 create policy "Owners and admins delete documents" on storage.objects

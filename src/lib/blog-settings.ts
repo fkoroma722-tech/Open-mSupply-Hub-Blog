@@ -140,6 +140,7 @@ function safeWebUrl(value: string): string | null {
 function safeMenuUrl(value: string): string | null {
   const trimmed = value.trim();
   if (/^#[A-Za-z][\w-]*$/.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
   return safeWebUrl(trimmed);
 }
 
@@ -188,8 +189,10 @@ export function applyBlogSettings(settings: BlogSettings): void {
       { label: "Resource library", url: "#resource-section" },
       { label: "Strategy 2030", url: "#strategy-section" },
       { label: "Share feedback", url: "#reader-feedback" },
-      { label: "DPS", url: settings.dps_url },
-      { label: "NMSA", url: settings.nmsa_url },
+      { label: "DPS", url: sitePath("dps/") },
+      ...(settings.dps_url ? [{ label: "DPS website", url: settings.dps_url }] : []),
+      { label: "NMSA", url: sitePath("nmsa/") },
+      ...(settings.nmsa_url ? [{ label: "NMSA website", url: settings.nmsa_url }] : []),
       { label: "About us", url: settings.about_url },
     ];
     for (const item of items) {
