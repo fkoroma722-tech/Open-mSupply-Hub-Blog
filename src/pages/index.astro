@@ -37,6 +37,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
 <BaseLayout
   title="Insights"
   description="Stories, field insights, and practical lessons from supply chain and logistics work."
+  showSearch
 >
   <main>
     <section class="hero" id="about">
@@ -47,13 +48,6 @@ const mapDistricts = districtMap.districts.map((district) => ({
           <p class="hero-copy" data-setting-text="homepage_intro">
             Ideas and field stories from the people building more reliable, accessible health supply chains.
           </p>
-          <div class="hero-search" role="search">
-            <label for="story-search">Search stories</label>
-            <input id="story-search" type="search" placeholder="Search title, topic or district" />
-            <p class="search-results-status" id="story-search-status" role="status" aria-live="polite" hidden>
-              No stories match your search.
-            </p>
-          </div>
         </div>
         <div class="hero-stat">
           <strong data-setting-text="hero_stat_title">One hub.</strong>
@@ -69,7 +63,6 @@ const mapDistricts = districtMap.districts.map((district) => ({
             <span class="eyebrow">Latest stories</span>
             <h2>From the field</h2>
           </div>
-          <a id="newsletter-link" href="#newsletter">Subscribe →</a>
         </div>
 
         <div class="district-explorer" id="district-explorer">
@@ -95,6 +88,7 @@ const mapDistricts = districtMap.districts.map((district) => ({
               <li><span class="rollout-swatch rollout-ongoing"></span>Rollout ongoing</li>
               <li><span class="rollout-swatch rollout-pending"></span>Yet to be completed</li>
             </ul>
+            <button class="secondary-button map-download" id="download-rollout-map" type="button">Download map (SVG)</button>
             <p class="map-attribution">Boundaries: <a href="https://data.humdata.org/dataset/cod-ab-sle" target="_blank" rel="noopener noreferrer">UN OCHA / HDX Sierra Leone COD-AB v02</a> (reviewed 2026; source boundaries 2017), CC BY-IGO 3.0.</p>
           </div>
         </div>
@@ -245,6 +239,80 @@ const mapDistricts = districtMap.districts.map((district) => ({
     }
 
     searchInput?.addEventListener("input", updateSearch);
+
+    const mapDownload = document.querySelector<HTMLButtonElement>("#download-rollout-map");
+    mapDownload?.addEventListener("click", () => {
+      const map = document.querySelector<SVGSVGElement>(".district-map");
+      if (!map) return;
+
+      const svgNamespace = "http://www.w3.org/2000/svg";
+      const colors: Record<string, string> = {
+        complete: "#25833b",
+        ongoing: "#d99a1a",
+        pending: "#c54040",
+      };
+      const downloadableMap = map.cloneNode(true) as SVGSVGElement;
+      downloadableMap.setAttribute("xmlns", svgNamespace);
+      downloadableMap.setAttribute("width", "600");
+      downloadableMap.setAttribute("height", "630");
+      downloadableMap.setAttribute("viewBox", "0 0 600 630");
+      downloadableMap.querySelectorAll<SVGPathElement>("[data-rollout-status]").forEach((shape) => {
+        shape.setAttribute("fill", colors[shape.dataset.rolloutStatus ?? "pending"]);
+        shape.setAttribute("stroke", "#ffffff");
+        shape.setAttribute("stroke-width", "1.5");
+        shape.removeAttribute("class");
+      });
+
+      const title = document.createElementNS(svgNamespace, "title");
+      title.textContent = "Open mSupply rollout status by district in Sierra Leone";
+      const description = document.createElementNS(svgNamespace, "desc");
+      description.textContent = "Green means rollout complete, amber means rollout ongoing, and red means yet to be completed.";
+      downloadableMap.prepend(description);
+      downloadableMap.prepend(title);
+
+      const legend = document.createElementNS(svgNamespace, "g");
+      legend.setAttribute("font-family", "Arial, sans-serif");
+      legend.setAttribute("font-size", "14");
+      const legendItems = [
+        { label: "Rollout complete", color: colors.complete, x: 16 },
+        { label: "Rollout ongoing", color: colors.ongoing, x: 210 },
+        { label: "Yet to be completed", color: colors.pending, x: 400 },
+      ];
+      for (const item of legendItems) {
+        const swatch = document.createElementNS(svgNamespace, "rect");
+        swatch.setAttribute("x", String(item.x));
+        swatch.setAttribute("y", "575");
+        swatch.setAttribute("width", "12");
+        swatch.setAttribute("height", "12");
+        swatch.setAttribute("rx", "3");
+        swatch.setAttribute("fill", item.color);
+        const label = document.createElementNS(svgNamespace, "text");
+        label.setAttribute("x", String(item.x + 18));
+        label.setAttribute("y", "586");
+        label.setAttribute("fill", "#17211d");
+        label.textContent = item.label;
+        legend.append(swatch, label);
+      }
+      const attribution = document.createElementNS(svgNamespace, "text");
+      attribution.setAttribute("x", "16");
+      attribution.setAttribute("y", "618");
+      attribution.setAttribute("fill", "#4b5a52");
+      attribution.setAttribute("font-size", "10");
+      attribution.textContent = "Boundaries: UN OCHA / HDX Sierra Leone COD-AB v02, CC BY-IGO 3.0 · data.humdata.org/dataset/cod-ab-sle";
+      legend.append(attribution);
+      downloadableMap.append(legend);
+
+      const source = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(downloadableMap)}`;
+      const file = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "open-msupply-rollout-map.svg";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
 
     resourceSearch?.addEventListener("input", () => {
       const query = resourceSearch.value.trim().toLocaleLowerCase();

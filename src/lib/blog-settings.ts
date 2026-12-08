@@ -270,16 +270,13 @@ export function applyBlogSettings(settings: BlogSettings): void {
     languageSelect.value = "en";
   }
 
-  const newsletterLink = document.querySelector<HTMLAnchorElement>("#newsletter-link");
   const subscribeForm = document.querySelector<HTMLFormElement>("#subscribe-form");
   if (settings.newsletter_url) {
     const newsletterUrl = safeWebUrl(settings.newsletter_url);
     if (newsletterUrl) {
-      if (newsletterLink) newsletterLink.href = newsletterUrl;
       if (subscribeForm) subscribeForm.action = newsletterUrl;
     }
   } else {
-    if (newsletterLink) newsletterLink.href = "#newsletter";
     if (subscribeForm) subscribeForm.action = `mailto:${settings.contact_email}`;
   }
 

@@ -5,11 +5,13 @@ import { sitePath } from "../lib/site";
 interface Props {
   title: string;
   description?: string;
+  showSearch?: boolean;
 }
 
 const {
   title,
   description = "Stories, insights, and field work from the Open mSupply Hub community.",
+  showSearch = false,
 } = Astro.props;
 ---
 
@@ -31,11 +33,25 @@ const {
           <span data-site-name>Open mSupply Hub</span>
         </a>
         <div class="nav-links">
+          {showSearch && (
+            <button class="search-toggle" id="search-toggle" type="button" aria-expanded="false" aria-controls="header-search">
+              Search
+            </button>
+          )}
           <a href={sitePath("#stories")}>Stories</a>
           <button class="menu-toggle" id="main-menu-toggle" type="button" aria-expanded="false" aria-controls="main-menu-links">Menu</button>
           <a class="button" id="contact-link" href="mailto:hello@example.com">Contact</a>
         </div>
         <div class="main-menu" id="main-menu-links" hidden></div>
+        {showSearch && (
+          <div class="header-search" id="header-search" hidden>
+            <label for="story-search">Search stories</label>
+            <input id="story-search" type="search" placeholder="Search title, topic or district" />
+            <p class="search-results-status" id="story-search-status" role="status" aria-live="polite" hidden>
+              No stories match your search.
+            </p>
+          </div>
+        )}
       </nav>
     </header>
     <slot />
@@ -88,6 +104,23 @@ const {
         if (!menu) return;
         menu.hidden = !menu.hidden;
         menuToggle.setAttribute("aria-expanded", String(!menu.hidden));
+      });
+
+      const searchToggle = document.querySelector<HTMLButtonElement>("#search-toggle");
+      const searchPanel = document.querySelector<HTMLElement>("#header-search");
+      const searchInput = document.querySelector<HTMLInputElement>("#story-search");
+      searchToggle?.addEventListener("click", () => {
+        if (!searchPanel) return;
+        searchPanel.hidden = !searchPanel.hidden;
+        searchToggle.setAttribute("aria-expanded", String(!searchPanel.hidden));
+        if (!searchPanel.hidden) searchInput?.focus();
+      });
+      searchInput?.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && searchPanel && searchToggle) {
+          searchPanel.hidden = true;
+          searchToggle.setAttribute("aria-expanded", "false");
+          searchToggle.focus();
+        }
       });
 
       const languageSelect = document.querySelector<HTMLSelectElement>("#reader-language");
