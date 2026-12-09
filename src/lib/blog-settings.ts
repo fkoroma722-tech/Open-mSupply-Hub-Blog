@@ -61,9 +61,9 @@ export const defaultBlogSettings: BlogSettings = {
   default_district: "National",
   default_layout: "photo-top",
   default_action: "draft",
-  contact_email: "hello@example.com",
-  contact_phone: "",
-  office_address: "",
+  contact_email: "elmishubopenmsupply@gmail.com",
+  contact_phone: "+23276580455",
+  office_address: "Central Medical Stores, Off Jomo Kenyatta Road, New England Ville, Freetown.",
   newsletter_url: "",
   dps_url: "",
   nmsa_url: "",
@@ -100,6 +100,11 @@ export async function fetchBlogSettings(client: SupabaseClient): Promise<BlogSet
   return {
     ...defaultBlogSettings,
     ...data,
+    contact_email: !data.contact_email || data.contact_email === "hello@example.com"
+      ? defaultBlogSettings.contact_email
+      : data.contact_email,
+    contact_phone: data.contact_phone || defaultBlogSettings.contact_phone,
+    office_address: data.office_address || defaultBlogSettings.office_address,
     categories: Array.isArray(data.categories) && data.categories.length
       ? data.categories
       : defaultBlogSettings.categories,
