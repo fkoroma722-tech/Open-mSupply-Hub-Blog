@@ -80,10 +80,10 @@ create table if not exists public.blog_settings (
     check (default_layout in ('photo-top','photo-left','photo-right','text-only')),
   default_action text not null default 'draft'
     check (default_action in ('draft','publish')),
-  contact_email text not null default 'hello@example.com',
+  contact_email text not null default 'elmishubopenmsupply@gmail.com',
   newsletter_url text not null default '',
-  office_address text not null default '',
-  contact_phone text not null default '',
+  office_address text not null default 'Central Medical Stores, Off Jomo Kenyatta Road, New England Ville, Freetown.',
+  contact_phone text not null default '+23276580455',
   dps_url text not null default '',
   nmsa_url text not null default '',
   about_url text not null default '#about',
