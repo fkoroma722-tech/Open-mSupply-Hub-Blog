@@ -514,30 +514,31 @@ h1 {
 
 .site-footer {
   border-top: 1px solid var(--line);
-  padding: 38px 0;
+  padding: 18px 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 18px 28px;
 }
 
+.footer-identity { display: grid; gap: 8px; }
 .footer-language {
   display: grid;
-  justify-items: end;
+  justify-items: start;
   gap: 6px;
-  margin-left: auto;
 }
 
 .social-links { display: flex; flex-wrap: wrap; gap: 12px; }
 .social-links a { color: var(--green); font-weight: 600; }
-.contact-details { display: grid; gap: 8px; font-style: normal; }
+.contact-details { display: grid; justify-items: center; gap: 6px; font-style: normal; text-align: center; }
 .contact-item { display: grid; gap: 1px; }
+.contact-channels { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.contact-item-inline { display: flex; align-items: baseline; gap: 5px; }
 .contact-item strong { color: var(--ink); font-size: 12px; }
 .contact-details span { white-space: pre-line; }
 .contact-details a { color: var(--green); }
@@ -887,9 +888,11 @@ h1 {
   .hero-stat { border-left: 0; border-top: 1px solid var(--line); padding: 22px 0 0; }
   .story-grid { grid-template-columns: 1fr; }
   .newsletter-inner { grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
-  .footer-language { justify-items: start; margin-left: 0; }
+  .footer-language { justify-items: start; }
   .section-heading { align-items: start; }
-  .footer-inner { flex-direction: column; }
+  .footer-inner { grid-template-columns: 1fr; gap: 14px; }
+  .contact-details { justify-items: start; text-align: left; }
+  .contact-channels { justify-content: flex-start; }
   .form-row, .managed-post { align-items: stretch; flex-direction: column; }
   .managed-post-actions { justify-content: flex-start; }
   .preview-heading, .editor-help { align-items: stretch; flex-direction: column; }

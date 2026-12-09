@@ -166,8 +166,6 @@ export function applyBlogSettings(settings: BlogSettings): void {
   if (description) description.content = settings.site_description;
   document.body.dataset.theme = settings.theme;
 
-  const contactLink = document.querySelector<HTMLAnchorElement>("#contact-link");
-  if (contactLink) contactLink.href = `mailto:${settings.contact_email}`;
   const phoneLink = document.querySelector<HTMLAnchorElement>("#contact-phone");
   const phoneRow = document.querySelector<HTMLElement>("#contact-phone-row");
   if (phoneLink) {
@@ -189,7 +187,6 @@ export function applyBlogSettings(settings: BlogSettings): void {
   if (menuLinks) {
     menuLinks.replaceChildren();
     const items = [
-      { label: "Explore by district", url: "#district-explorer" },
       { label: "Impact snapshots", url: "#impact-section" },
       { label: "Resource library", url: "#resource-section" },
       { label: "Strategy 2030", url: "#strategy-section" },

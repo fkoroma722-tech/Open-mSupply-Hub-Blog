@@ -40,7 +40,6 @@ const {
           )}
           <a href={sitePath("#stories")}>Stories</a>
           <button class="menu-toggle" id="main-menu-toggle" type="button" aria-expanded="false" aria-controls="main-menu-links">Menu</button>
-          <a class="button" id="contact-link" href="mailto:elmishubopenmsupply@gmail.com">Contact</a>
         </div>
         <div class="main-menu" id="main-menu-links" hidden></div>
         {showSearch && (
@@ -57,21 +56,24 @@ const {
     <slot />
     <footer class="site-footer" id="about">
       <div class="footer-inner shell">
-        <span>© {new Date().getFullYear()} <span data-site-name>Open mSupply Hub</span></span>
-        <span data-setting-text="footer_tagline">Supply chain insight for stronger health systems</span>
-        <nav class="social-links" id="social-links" aria-label="Social links"></nav>
+        <div class="footer-identity">
+          <span>© {new Date().getFullYear()} <span data-site-name>Open mSupply Hub</span></span>
+          <nav class="social-links" id="social-links" aria-label="Social links"></nav>
+        </div>
         <address class="contact-details">
           <div class="contact-item" id="office-address-row" hidden>
             <strong>Office</strong>
             <span id="office-address"></span>
           </div>
-          <div class="contact-item" id="contact-phone-row" hidden>
-            <strong>Phone</strong>
-            <a id="contact-phone" href="tel:"></a>
-          </div>
-          <div class="contact-item">
-            <strong>Email</strong>
-            <a id="footer-email" href="mailto:elmishubopenmsupply@gmail.com">elmishubopenmsupply@gmail.com</a>
+          <div class="contact-channels">
+            <div class="contact-item contact-item-inline" id="contact-phone-row" hidden>
+              <strong>Phone</strong>
+              <a id="contact-phone" href="tel:"></a>
+            </div>
+            <div class="contact-item contact-item-inline">
+              <strong>Email</strong>
+              <a id="footer-email" href="mailto:elmishubopenmsupply@gmail.com">elmishubopenmsupply@gmail.com</a>
+            </div>
           </div>
         </address>
         <div class="footer-language">
@@ -100,10 +102,29 @@ const {
 
       const menuToggle = document.querySelector<HTMLButtonElement>("#main-menu-toggle");
       const menu = document.querySelector<HTMLElement>("#main-menu-links");
+      const closeMenu = () => {
+        if (!menu || !menuToggle) return;
+        menu.hidden = true;
+        menuToggle.setAttribute("aria-expanded", "false");
+      };
       menuToggle?.addEventListener("click", () => {
         if (!menu) return;
         menu.hidden = !menu.hidden;
         menuToggle.setAttribute("aria-expanded", String(!menu.hidden));
+      });
+      document.addEventListener("click", (event) => {
+        if (!menu || !menuToggle || menu.hidden) return;
+        const target = event.target;
+        if (target instanceof Node && !menu.contains(target) && !menuToggle.contains(target)) closeMenu();
+      });
+      menu?.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest("a")) closeMenu();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && menu && !menu.hidden) {
+          closeMenu();
+          menuToggle?.focus();
+        }
       });
 
       const searchToggle = document.querySelector<HTMLButtonElement>("#search-toggle");
