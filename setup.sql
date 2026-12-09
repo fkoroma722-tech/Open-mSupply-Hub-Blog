@@ -23,6 +23,7 @@ create table if not exists public.posts (
   district text not null default 'National',
   institution text not null default 'hub',
   photo_path text,
+  gallery_paths text[] not null default '{}'::text[],
   document_path text,
   document_name text,
   document_type text,
@@ -41,6 +42,7 @@ alter table public.posts drop constraint if exists posts_institution_check;
 alter table public.posts add constraint posts_institution_check
   check (institution in ('hub','dps','nmsa'));
 alter table public.posts add column if not exists photo_path text;
+alter table public.posts add column if not exists gallery_paths text[] not null default '{}'::text[];
 alter table public.posts add column if not exists document_path text;
 alter table public.posts add column if not exists document_name text;
 alter table public.posts add column if not exists document_type text;
@@ -92,6 +94,25 @@ create table if not exists public.blog_settings (
   strategy_body text not null default '',
   impact_metrics jsonb not null default '[]'::jsonb
     check (jsonb_typeof(impact_metrics) = 'array'),
+  district_rollout jsonb not null default '{
+    "Kailahun": "ongoing",
+    "Kenema": "pending",
+    "Kono": "pending",
+    "Bombali": "pending",
+    "Koinadugu": "pending",
+    "Tonkolili": "complete",
+    "Falaba": "complete",
+    "Bo": "ongoing",
+    "Bonthe": "complete",
+    "Moyamba": "ongoing",
+    "Pujehun": "complete",
+    "Western Area Rural": "complete",
+    "Western Area Urban": "pending",
+    "Kambia": "pending",
+    "Karene": "pending",
+    "Port Loko": "complete"
+  }'::jsonb
+    check (jsonb_typeof(district_rollout) = 'object'),
   reader_languages text[] not null default array['en','kri','fr','zh-CN','es'],
   social_links jsonb not null default '[]'::jsonb
     check (jsonb_typeof(social_links) = 'array'),
@@ -112,6 +133,24 @@ alter table public.blog_settings add column if not exists strategy_title text no
 alter table public.blog_settings add column if not exists strategy_body text not null default '';
 alter table public.blog_settings add column if not exists impact_metrics jsonb not null default '[]'::jsonb;
 alter table public.blog_settings add column if not exists reader_languages text[] not null default array['en','kri','fr','zh-CN','es'];
+alter table public.blog_settings add column if not exists district_rollout jsonb not null default '{
+    "Kailahun": "ongoing",
+    "Kenema": "pending",
+    "Kono": "pending",
+    "Bombali": "pending",
+    "Koinadugu": "pending",
+    "Tonkolili": "complete",
+    "Falaba": "complete",
+    "Bo": "ongoing",
+    "Bonthe": "complete",
+    "Moyamba": "ongoing",
+    "Pujehun": "complete",
+    "Western Area Rural": "complete",
+    "Western Area Urban": "pending",
+    "Kambia": "pending",
+    "Karene": "pending",
+    "Port Loko": "complete"
+  }'::jsonb;
 
 insert into public.blog_settings (id) values (1)
 on conflict (id) do nothing;
@@ -121,8 +160,11 @@ create table if not exists public.reader_feedback (
   name text,
   email text,
   message text not null check (char_length(trim(message)) between 3 and 3000),
+  read_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+alter table public.reader_feedback add column if not exists read_at timestamptz;
 
 create index if not exists posts_created_at_idx on public.posts (created_at desc);
 
@@ -220,6 +262,7 @@ revoke insert on public.reader_feedback from anon, authenticated;
 grant insert (name, email, message) on public.reader_feedback to anon, authenticated;
 grant select on public.reader_feedback to authenticated;
 grant delete on public.reader_feedback to authenticated;
+grant update (read_at) on public.reader_feedback to authenticated;
 
 drop policy if exists "Public can read blog settings" on public.blog_settings;
 create policy "Public can read blog settings" on public.blog_settings
@@ -251,6 +294,12 @@ create policy "Editors can read reader feedback" on public.reader_feedback
 drop policy if exists "Editors can delete reader feedback" on public.reader_feedback;
 create policy "Editors can delete reader feedback" on public.reader_feedback
   for delete to authenticated using (public.is_editor());
+
+drop policy if exists "Editors can update reader feedback" on public.reader_feedback;
+create policy "Editors can update reader feedback" on public.reader_feedback
+  for update to authenticated
+  using (public.is_editor())
+  with check (public.is_editor());
 
 drop policy if exists "Public can read posts" on public.posts;
 drop policy if exists "Public can read published posts" on public.posts;
@@ -498,7 +547,7 @@ create policy "Readers can view published photos" on storage.objects
     bucket_id = 'post-photos'
     and exists (
       select 1 from public.posts
-      where public.posts.photo_path = storage.objects.name
+      where (public.posts.photo_path = storage.objects.name or storage.objects.name = any(public.posts.gallery_paths))
         and public.posts.published = true
         and (public.posts.publish_at is null or public.posts.publish_at <= now())
     )
@@ -513,7 +562,7 @@ create policy "Editors can view photos" on storage.objects
       or owner_id = auth.uid()::text
       or exists (
         select 1 from public.posts
-        where public.posts.photo_path = storage.objects.name
+        where (public.posts.photo_path = storage.objects.name or storage.objects.name = any(public.posts.gallery_paths))
           and public.is_institution_editor(public.posts.institution)
       )
     )
