@@ -87,7 +87,7 @@ create table if not exists public.blog_settings (
   office_address text not null default 'Central Medical Stores, Off Jomo Kenyatta Road, New England Ville, Freetown.',
   contact_phone text not null default '+23276580455',
   dps_url text not null default '',
-  nmsa_url text not null default '',
+  nmsa_url text not null default 'https://nmsa.gov.sl/',
   about_url text not null default '#about',
   strategy_button_label text not null default 'Strategy 2030',
   strategy_title text not null default 'Strategy 2030',
@@ -116,8 +116,8 @@ create table if not exists public.blog_settings (
   reader_languages text[] not null default array['en','kri','fr','zh-CN','es'],
   social_links jsonb not null default '[]'::jsonb
     check (jsonb_typeof(social_links) = 'array'),
-  theme text not null default 'forest'
-    check (theme in ('forest','ocean','plum','sunset')),
+  theme text not null default 'terracotta'
+    check (theme in ('terracotta','civic','clinical','emerald','nordic','forest','ocean','plum','sunset')),
   updated_at timestamptz not null default now(),
   check (cardinality(categories) between 1 and 20),
   check (default_category = any(categories))
@@ -126,13 +126,19 @@ create table if not exists public.blog_settings (
 alter table public.blog_settings add column if not exists office_address text not null default '';
 alter table public.blog_settings add column if not exists contact_phone text not null default '';
 alter table public.blog_settings add column if not exists dps_url text not null default '';
-alter table public.blog_settings add column if not exists nmsa_url text not null default '';
+alter table public.blog_settings add column if not exists nmsa_url text not null default 'https://nmsa.gov.sl/';
+alter table public.blog_settings alter column nmsa_url set default 'https://nmsa.gov.sl/';
+update public.blog_settings set nmsa_url = 'https://nmsa.gov.sl/' where id = 1 and coalesce(trim(nmsa_url), '') = '';
 alter table public.blog_settings add column if not exists about_url text not null default '#about';
 alter table public.blog_settings add column if not exists strategy_button_label text not null default 'Strategy 2030';
 alter table public.blog_settings add column if not exists strategy_title text not null default 'Strategy 2030';
 alter table public.blog_settings add column if not exists strategy_body text not null default '';
 alter table public.blog_settings add column if not exists impact_metrics jsonb not null default '[]'::jsonb;
 alter table public.blog_settings add column if not exists reader_languages text[] not null default array['en','kri','fr','zh-CN','es'];
+alter table public.blog_settings drop constraint if exists blog_settings_theme_check;
+alter table public.blog_settings add constraint blog_settings_theme_check
+  check (theme in ('terracotta','civic','clinical','emerald','nordic','forest','ocean','plum','sunset'));
+alter table public.blog_settings alter column theme set default 'terracotta';
 alter table public.blog_settings add column if not exists district_rollout jsonb not null default '{
     "Kailahun": "ongoing",
     "Kenema": "pending",
@@ -643,5 +649,47 @@ create policy "Owners and admins delete documents" on storage.objects
 -- from auth.users
 -- where email = 'staff@example.com'
 -- on conflict (user_id) do update set display_name = excluded.display_name;
+
+
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_key text not null check (char_length(trim(post_key)) between 1 and 140),
+  author_name text not null check (char_length(trim(author_name)) between 1 and 80),
+  author_role text check (author_role is null or char_length(author_role) <= 100),
+  body text not null check (char_length(trim(body)) between 2 and 2000),
+  approved boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists post_comments_post_key_idx on public.post_comments (post_key, created_at asc);
+
+alter table public.post_comments enable row level security;
+
+grant select on public.post_comments to anon, authenticated;
+grant insert (post_key, author_name, author_role, body) on public.post_comments to anon, authenticated;
+grant delete on public.post_comments to authenticated;
+
+drop policy if exists "Public can read approved comments" on public.post_comments;
+create policy "Public can read approved comments" on public.post_comments
+  for select to anon, authenticated using (approved = true);
+
+drop policy if exists "Editors can read all comments" on public.post_comments;
+create policy "Editors can read all comments" on public.post_comments
+  for select to authenticated using (public.is_editor());
+
+drop policy if exists "Readers can add comments" on public.post_comments;
+create policy "Readers can add comments" on public.post_comments
+  for insert to anon, authenticated
+  with check (
+    approved = true
+    and char_length(trim(post_key)) between 1 and 140
+    and char_length(trim(author_name)) between 1 and 80
+    and char_length(trim(body)) between 2 and 2000
+    and (author_role is null or char_length(author_role) <= 100)
+  );
+
+drop policy if exists "Editors can delete comments" on public.post_comments;
+create policy "Editors can delete comments" on public.post_comments
+  for delete to authenticated using (public.is_editor());
 
 notify pgrst, 'reload schema';
